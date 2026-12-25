@@ -8,27 +8,27 @@ export const PALETTES = {
   kizil: { // dead city under a wine-red sky: neutral light, so the cars keep their colours
     zenith: '#12040c', mid: '#5c0f20', horizon: '#c22238', sun: '#ffeadb', sunDir: [0.46, 0.62, -0.5], deep: '#1a0a12',
     cloud: 0.4, cloudCol: '#c9688c', aurora: 0, stars: 0.12, fog: 0.00072, fill: 1.25, sunI: 3, env: 0.5, exposure: 1.06,
-    deck: '#8a9088', deck2: '#646b64', seam: '#3c403c', mark: '#d8d8cc', kerb: ['#e0cf1c', '#8f7f0c'], glow: '#ffd23a', glowI: 1.2, rough: 0.82, concrete: true, drums: true, rock: '#4a2a36', cap: '#7d5260', ruin: '#3d1c28', weather: 'mote', lamp: 2.2,
+    deck: '#8a9088', deck2: '#646b64', seam: '#3c403c', mark: '#d8d8cc', kerb: ['#e0cf1c', '#8f7f0c'], glow: '#ffd23a', glowI: 1.2, rough: 0.82, top: 'concrete', edge: 'drums', rock: '#4a2a36', cap: '#7d5260', ruin: '#3d1c28', weather: 'mote', lamp: 2.2,
   },
   fener: {
     zenith: '#0f8f9e', mid: '#4fd0bd', horizon: '#ffd23f', sun: '#fff0cf', sunDir: [-0.62, 0.42, -0.66], deep: '#7a3524',
     cloud: 0.42, cloudCol: '#fff6d8', aurora: 0, stars: 0, fog: 0.00052, fill: 0.55, sunI: 4.6, env: 0.6, exposure: 0.92,
-    concrete: true, deck: '#b98a6c', deck2: '#8a5b45', seam: '#40211c', mark: '#fff6e2', kerb: ['#fbf8ef', '#d7462a'], glow: '#ffe6a6', glowI: 0.9, rough: 0.85, rock: '#b8523a', cap: '#f0a63c', weather: 'mote', lamp: 1.2,
+    top: 'dust', edge: 'tyres', deck: '#b98a6c', deck2: '#8a5b45', seam: '#40211c', mark: '#fff6e2', kerb: ['#fbf8ef', '#d7462a'], glow: '#ffe6a6', glowI: 0.9, rough: 0.85, rock: '#b8523a', cap: '#f0a63c', weather: 'mote', lamp: 1.2,
   },
   burun: {
     zenith: '#0a4a3c', mid: '#3f9a4c', horizon: '#e6dc4a', sun: '#d8dcae', sunDir: [0.75, 0.22, 0.3], deep: '#1c3a34',
     cloud: 1, cloudCol: '#2f6b58', aurora: 0, stars: 0, fog: 0.0009, fill: 1.5, sunI: 1.7, env: 0.95, exposure: 1.1,
-    concrete: true, deck: '#8a78a6', deck2: '#5f4c82', seam: '#22103f', mark: '#ffc917', kerb: ['#ffc917', '#14181f'], glow: '#ffc24a', glowI: 2.2, rough: 0.34, rock: '#3f8f86', cap: '#c9d94a', weather: 'rain', lamp: 3.6,
+    top: 'tar', edge: 'blocks', deck: '#8a78a6', deck2: '#5f4c82', seam: '#22103f', mark: '#ffc917', kerb: ['#ffc917', '#14181f'], glow: '#ffc24a', glowI: 2.2, rough: 0.34, rock: '#3f8f86', cap: '#c9d94a', weather: 'rain', lamp: 3.6,
   },
   kutup: {
     zenith: '#3a0a78', mid: '#d13a86', horizon: '#ffc2a0', sun: '#cfe0ff', sunDir: [-0.35, 0.5, -0.6], deep: '#6a8fc0',
     cloud: 0.16, cloudCol: '#ff8fb0', aurora: 1, stars: 1, fog: 0.0006, fill: 0.7, sunI: 1.9, env: 1.05, exposure: 1.1,
-    deck: '#8fe0e6', deck2: '#6fc9d6', seam: '#1f4a8f', mark: '#6a2fb5', kerb: ['#fbf8ef', '#6a2fb5'], glow: '#9ffcf0', glowI: 2, rough: 0.3, rock: '#cfe6f2', cap: '#ffffff', weather: 'snow', lamp: 4.5,
+    top: 'snow', edge: 'snow', neon: 0.12, deck: '#8fe0e6', deck2: '#6fc9d6', seam: '#1f4a8f', mark: '#6a2fb5', kerb: ['#fbf8ef', '#6a2fb5'], glow: '#9ffcf0', glowI: 2, rough: 0.3, rock: '#cfe6f2', cap: '#ffffff', weather: 'snow', lamp: 4.5,
   },
   derin: {
     zenith: '#0a1250', mid: '#1f5a9a', horizon: '#ff7a9a', sun: '#c9e8e0', sunDir: [-0.7, 0.34, 0.42], deep: '#0c1230',
     cloud: 0.62, cloudCol: '#3a2f86', aurora: 0, stars: 0.8, fog: 0.0009, fill: 0.9, sunI: 1.4, env: 0.95, exposure: 1.18, under: '#1a1038',
-    deck: '#5a5fc0', deck2: '#484ca8', seam: '#1a1650', mark: '#7dffe0', kerb: ['#fbf8ef', '#3a2f7a'], glow: '#7dffe0', glowI: 1.7, rough: 0.34, rock: '#59607a', cap: '#3d6a66', weather: 'rain', lamp: 3.4,
+    top: 'plate', edge: 'plates', neon: 1, deck: '#5a5fc0', deck2: '#484ca8', seam: '#1a1650', mark: '#7dffe0', kerb: ['#fbf8ef', '#3a2f7a'], glow: '#7dffe0', glowI: 1.7, rough: 0.34, rock: '#59607a', cap: '#3d6a66', weather: 'rain', lamp: 3.4,
   },
 };
 

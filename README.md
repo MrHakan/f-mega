@@ -4,7 +4,7 @@ One-on-one race car duels on roads through canyons, storms, ice and a dead city.
 English and Japanese. An original game: every car, track, sound and tune here is made in code for it. The pilot pictures were drawn with an AI image model (gpt-image-2).
 
 - **Modes:** duel against the computer, two players on one keyboard (split screen), time trial with a ghost
-- **Tracks:** Red Drop (a dark pipe you can drive all the way round, a shortcut off the edge), Copper Canyon (wide bends between cliffs), Gale Ridge (lightning, crosswind), Aurora Pass (ice, corkscrew), Deep Vein (glass tunnel through a crystal cave)
+- **Tracks:** Red Drop (a dark pipe you can drive all the way round, a shortcut off the edge), Copper Canyon (wide bends between striped cliffs, ore trains overhead), Gale Ridge (lightning, crosswind, storm fans), Aurora Pass (ice, corkscrew, avalanche gallery), Deep Vein (glass tunnel through a crystal mine). Each has its own road surface, barriers and lamps
 - **Cars:** Kestrel, Viper, Rapier, Mammoth. Wedge-nosed open-wheelers with hoop wings, fat slicks and spiked hubs
 
 ## Pilots and weather
@@ -65,7 +65,9 @@ URL options: `?lang=en|ja`, `?webgl` (force WebGL2), `?gfx=high|balanced|light` 
 | `js/i18n.js` | all text, English and Japanese (run `tools/subset-ja.sh` after changing the Japanese) |
 | `js/track.js` | track shapes and features |
 | `js/sim.js` | driving physics, computer drivers, race rules |
-| `js/road.js`, `js/waste.js`, `js/world.js`, `js/sky.js`, `js/crafts.js`, `js/fx.js` | road, ground, scenery, sky, cars, effects |
+| `js/road.js`, `js/surface.js` | road shape; road surfaces, barriers and lamp posts per track |
+| `js/waste.js`, `js/world.js`, `js/sets.js`, `js/kit.js` | ground, shared scenery, the cliffs and big structures of each track, and the parts they are built from |
+| `js/sky.js`, `js/crafts.js`, `js/fx.js` | sky and palettes, cars, effects |
 | `js/engine.js`, `js/ink.js` | renderer, split screen, and the comic look: contour lines, hatching, flat tones, impact frames |
 | `js/pilots.js`, `img/pilots/` | the four pilots: cards, voices, and one picture per mood (calm, push, win, lose) |
 | `js/audio.js` | synthesised engine, effects and the 7/8 music |

@@ -87,7 +87,7 @@ export const TRACKS = [
       { type: 'gust', at: 0.875, x: -4, len: 28 },
       { type: 'ice', from: 0.335, to: 0.385 }, { type: 'ice', from: 0.655, to: 0.7 }, { type: 'ice', from: 0.9, to: 0.935 },
       { type: 'gap', at: 0.555, len: 36 }, { type: 'gap', at: 0.785, len: 40 },
-      { type: 'open', from: 0.525, to: 0.6 }, { type: 'dock', at: 0.965, x: 6.5, len: 64 },
+      { type: 'open', from: 0.525, to: 0.6 }, { type: 'dock', at: 0.965, x: 6.5, len: 64 }, { type: 'shed', from: 0.42, to: 0.5 },
     ],
   },
   {

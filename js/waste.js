@@ -5,8 +5,8 @@ import { smoothstep } from './tsl-util.js';
 import { rng, frameMatrix } from './road.js';
 import { TUBE_R } from './track.js';
 
-const wave = (x, z) => Math.sin(x * 0.021 + 1.3) * Math.cos(z * 0.017) + 0.5 * Math.sin(x * 0.047 + z * 0.039) + 0.3 * Math.cos(z * 0.083 - x * 0.061);
-const crag = (x, z) => Math.abs(Math.sin(x * 0.11 + 2 * Math.sin(z * 0.05))) + Math.abs(Math.sin(z * 0.13 + 2 * Math.cos(x * 0.043))) - 1;
+export const wave = (x, z) => Math.sin(x * 0.021 + 1.3) * Math.cos(z * 0.017) + 0.5 * Math.sin(x * 0.047 + z * 0.039) + 0.3 * Math.cos(z * 0.083 - x * 0.061);
+export const crag = (x, z) => Math.abs(Math.sin(x * 0.11 + 2 * Math.sin(z * 0.05))) + Math.abs(Math.sin(z * 0.13 + 2 * Math.cos(x * 0.043))) - 1;
 /** Ground height: just below the lowest road nearby, following the road's altitude further out */
 export function makeLand(track) {
   const open = [], pipe = [], hw = track.hw;

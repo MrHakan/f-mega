@@ -255,3 +255,15 @@ legend{color:var(--yellow)}
 @media(max-width:599px),(max-aspect-ratio:1/1){#setup{overflow:auto}#setup:not(.solo) .star{height:clamp(96px,18vh,190px)}}
 @media(max-width:900px){#setup:not(.solo) .craft .pick{grid-template-columns:38px minmax(0,1fr) 38px;font-size:12.5px;gap:4px}}
 @media(max-width:740px) and (min-aspect-ratio:1/1){#setup{grid-template-columns:minmax(0,1fr) minmax(0,340px)!important;gap:12px}.tracks button{font-size:12.5px;padding:8px 2px}}
+
+/* ---------- Telefon dik tutulunca ---------- */
+#turn{position:fixed;inset:0;z-index:20;display:none;place-content:center;justify-items:center;gap:26px;padding:24px;text-align:center;background:var(--dots),linear-gradient(160deg,#20408c,#152a63 60%)}
+@media(pointer:coarse) and (orientation:portrait){#turn{display:grid}}
+#turn svg{width:min(52vw,240px);filter:drop-shadow(7px 7px 0 var(--black))}
+#turn g{fill:var(--bone);stroke:var(--black);stroke-width:5;transform-origin:60px 60px;transform:rotate(-90deg);animation:turn 2.4s ease-in-out infinite}
+#turn path{fill:var(--yellow)}#turn circle{fill:var(--black);stroke:none}
+#turn p{white-space:pre-line;font:italic 900 clamp(40px,12vw,72px)/.95 Hoist,HoistJP,Impact,sans-serif;-webkit-text-stroke:.14em var(--black);paint-order:stroke fill}
+@keyframes turn{0%,25%{transform:none}55%,100%{transform:rotate(-90deg)}}
+@media(prefers-reduced-motion:reduce){#turn g{animation:none}}
+/* iPhone yan: tarayıcı çubuğu ve site başlığından sonra ~300px kalır, başlat düğmesi görünür kalsın */
+@media(max-height:345px) and (min-aspect-ratio:1/1){#setup .panel{gap:3px;padding:6px 18px 10px}#setup legend{font-size:17px;padding-bottom:2px}#setup .panel button{min-height:37px}#setup .panel .go{min-height:40px;font-size:23px}#setup .tracks button{padding-top:4px;padding-bottom:4px}#setup .tracks svg{height:28px}}

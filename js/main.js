@@ -16,7 +16,7 @@ import { inkify } from './ink.js';
 
 const $ = (id) => document.getElementById(id), body = document.body, Q = new URLSearchParams(location.search);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('fmini.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('fmini.' + k, JSON.stringify(v)); } catch {} } };
-const coarse = matchMedia('(pointer:coarse)').matches;
+const coarse = matchMedia('(pointer:coarse)').matches, upright = matchMedia('(pointer:coarse) and (orientation:portrait)'); // the game is played sideways: css/style.css shows #turn on the same query
 const opt = { quality: coarse ? 'balanced' : 'high', music: 0.6, sfx: 0.8, cine: true, chat: true, ink: true, calm: matchMedia('(prefers-reduced-motion:reduce)').matches, ...store.get('opt', {}) };
 if (LANGS[Q.get('lang')]) opt.lang = Q.get('lang'); if (!LANGS[opt.lang]) opt.lang = (navigator.language || 'en').startsWith('ja') ? 'ja' : 'en'; let relabel = () => {};
 if (QUALITY[Q.get('gfx')]) opt.quality = Q.get('gfx');
@@ -381,6 +381,9 @@ function wire() {
   document.title = TITLE; $('logo').textContent = TITLE; preload();
   input.bindTouch($('touch')); const touch = () => { if (!input.touch.on) { input.touch.on = true; body.classList.add('touching'); } }; if (coarse) touch(); addEventListener('touchstart', touch, { passive: true });
   document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true); if (audio.c) document.hidden ? audio.c.suspend() : audio.c.resume(); }); addEventListener('resize', () => eng.resize());
+  upright.addEventListener('change', () => { if (upright.matches) setPause(true); });
+  const root = document.documentElement, tg = $('turnGo'); tg.hidden = !(screen.orientation?.lock && root.requestFullscreen); // Android can turn the screen itself, iPhones cannot
+  tg.onclick = async () => { try { if (!document.fullscreenElement) await root.requestFullscreen(); await screen.orientation.lock('landscape'); } catch { tg.hidden = true; } };
   // framed on mrhakan.github.io: its window was minimised; frame() wakes up once the frame is on screen again
   addEventListener('message', (e) => { if (e.origin !== location.origin || e.data?.type !== 'game-pause') return; setPause(true); asleep = true; audio.c?.suspend(); });
 }
@@ -389,6 +392,7 @@ function wire() {
 let last = 0, slow = 0, fast = 0, asleep = false;
 function frame(now) {
   if (asleep) { if (!window.frameElement?.getClientRects().length) return; asleep = false; last = now; audio.c?.resume(); }
+  if (upright.matches && state !== 'load') { last = now; return; }
   const raw = (now - last) / 1000; last = now; const dt = clamp(raw, 0, 0.06); if (!Q.has('sabit')) adapt(raw); step(dt); draw(paused ? 0 : dt);
   for (const b of input.end()) { if (state === 'race' && !paused) { if (b === 9) setPause(true); } else if (b === 0) document.activeElement?.click?.(); else if (b === 1) escape_(); else if (b === 9 && paused) setPause(false); else if (b >= 12 && b <= 15) focusMove(...[[0, -1], [0, 1], [-1, 0], [1, 0]][b - 12]); }
 }

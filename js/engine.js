@@ -74,7 +74,8 @@ export class Engine {
   resize() {
     const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight, pr = Math.min(devicePixelRatio || 1, 2) * Math.min(1, this.q.px) * this.scale, cap = Math.min(pr, this.q.px * 1.4);
     const px = Math.max(0.35, cap), W = Math.max(2, Math.floor(w * px / 2) * 2), H = Math.max(2, Math.floor(h * px));
-    if (this.W === W && this.H === H) return; this.W = W; this.H = H; this.r.setPixelRatio(1); this.r.setSize(W, H, false); this.rt.setSize(W, H); this.fx.res.value.set(W, H);
+    if (!this.rt || (this.W === W && this.H === H)) return; // no rt: turned while loading, main.js sizes it again once ready
+    this.W = W; this.H = H; this.r.setPixelRatio(1); this.r.setSize(W, H, false); this.rt.setSize(W, H); this.fx.res.value.set(W, H);
   }
   /** views: [{camera, before()}] */
   render(scene, views) {

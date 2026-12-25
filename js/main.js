@@ -21,7 +21,7 @@ const coarse = matchMedia('(pointer:coarse)').matches;
 const opt = { quality: coarse ? 'balanced' : 'high', music: 0.6, sfx: 0.8, cine: true, chat: true, ink: true, calm: matchMedia('(prefers-reduced-motion:reduce)').matches, ...store.get('opt', {}) };
 if (LANGS[Q.get('lang')]) opt.lang = Q.get('lang'); if (!LANGS[opt.lang]) opt.lang = (navigator.language || 'en').startsWith('ja') ? 'ja' : 'en'; let relabel = () => {};
 if (QUALITY[Q.get('gfx')]) opt.quality = Q.get('gfx');
-const pick = { mode: 'duel', track: 'kizil', level: 'kaptan', craft: ['marti', 'vatoz'], ...store.get('pick', {}) };
+const pick = { mode: 'duel', track: 'kizil', level: 'kaptan', craft: ['yengec', 'vatoz'], ...store.get('pick2', {}) };
 const KMH = 3.6 * 1.5, fmt = (t) => (t == null || !isFinite(t) ? '–' : `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`);
 
 const eng = new Engine($('gl')), audio = new Audio(), input = new Input(), scene = new THREE.Scene();
@@ -37,7 +37,7 @@ function loadTrack(id) {
   if (stage) { scene.remove(stage.root); dispose(stage.root); scene.remove(stage.weather); dispose(stage.weather); if (stage.rain) { scene.remove(stage.rain); dispose(stage.rain); } scene.remove(sea); dispose(sea); }
   track = new Track(TRACKS.find((t) => t.id === id)); pal = PALETTES[id]; setPalette(pal);
   const root = new THREE.Group(), world = buildWorld(track, pal, id, eng.q); const road = buildRoad(track, pal); root.add(road, world.group); scene.add(root);
-  const parts_ = tunnelParts(track); sea = makeSea(eng.q.detail, parts_?.holes, track.hw + 1.5); scene.add(sea);
+  const parts_ = tunnelParts(track); sea = pal.land ? Object.assign(new THREE.Group(), { follow() {} }) : makeSea(eng.q.detail, parts_?.holes, track.hw + 1.5); scene.add(sea);
   const weather = makeWeather(pal.weather, eng.q.weather); scene.add(weather); stage = { root, world, weather, leaks: road.userData.leaks || [], rain: null };
   if (id === 'fener') { stage.rain = makeWeather('rain', eng.q.weather); stage.rain.visible = false; scene.add(stage.rain); }
   beam.visible = glim.visible = !!track.tube; // the lamp only exists on tracks with a dark pipe
@@ -224,7 +224,7 @@ function events(r, i, human) {
     case 'scrape': if (Math.random() < 0.3) { P('scrape'); burst(r, 2, e.side * 1.9, 0.6, 14, 0.5, 0.035, HOT, 1.4); } break;
     case 'jump': { P('jump'); const gap = track.gaps.find((q) => track.wrap(r.dist) >= q.s0 - 3 && track.wrap(r.dist) <= q.s1), lap = race.lap(r); if (human && gap && humans() === 1 && r.v > 66 && (lap === 1 || lap === race.laps)) { cut(i, 'side', 3, { gap, side: r.x > 0 ? 1 : -1 }); slowmo(0.5, 1); } break; }
     case 'land': P('land'); if (human && e.hit > 11) { impact(i, 0, 0.4); wham(i, 'land', 0, 16, '#fffdf2'); } kick(Math.min(1.3, e.hit * 0.06)); burst(r, 24, 0, 0.15, 20, 0.6, 0.045, HOT, 2.6); burst(r, 26, 0, 0.1, 18, 0.8, 1, MIST, 3); break;
-    case 'fall': say2('lose', 'fall', 1.9, 3); if (human) wham(i, 'splash', 0, 8, '#7ff3ff'); P('fall'); if (human) say(i, T('fall'), 'bad'); splash(r); break;
+    case 'fall': say2('lose', 'fall', 1.9, 3); if (human) wham(i, pal.land ? 'land' : 'splash', 0, 8, pal.land ? '#ffcf3a' : '#7ff3ff'); P(pal.land ? 'land' : 'fall'); if (human) say(i, T(pal.land ? 'off' : 'fall'), 'bad'); splash(r); break;
     case 'wreck': if (cards[i]?.prio !== 4 || cards[i].until < real) say2('lose', 'lose', 2, 3); P('wreck'); P('smash'); kick(1.4); if (human) { impact(i, 1, 1); wham(i, 'wreck', 0, 8, '#ff5a3c'); cut(i, 'orbit', 1.75); if (humans() === 1) slowmo(0.4, 0.6); } ring(r, 0.8, 8, 0.6, '#ff9a4a'); if (human) say(i, T('wreck'), 'bad'); burst(r, 90, 0, 0.8, 30, 1.2, 0.06, HOT, 3); burst(r, 26, 0, 0.8, 12, 1.6, 2, [0.16, 0.16, 0.18], 2); break;
     case 'respawn': if (human) g.reset = true; slots[i]?.trails.forEach((t) => t.reset()); break;
     case 'lap': P('lap'); if (e.lap === race.laps) { P('foghorn'); say2('calm', 'final', 2.4, 2); } if (human) say(i, e.lap === race.laps ? T('final') : T('lapN', e.lap), e.lap === race.laps ? 'warn' : ''); break;
@@ -233,7 +233,7 @@ function events(r, i, human) {
   r.events.length = 0;
 }
 function ring(r, y, size, life, col) { if (!opt.calm) rings.add(frameMatrix(track, r.dist - 1.5, r.x, r.y + y, M2), size, life, col); }
-function splash(r) { toWorld(track, r.dist, r.x, 0, v1); v1.y = 0.5; for (let i = 0; i < 70; i++) { v2.set((Math.random() - 0.5) * 26, 16 + Math.random() * 38, (Math.random() - 0.5) * 26); parts.emit(v1, v2, 0.8 + Math.random() * 1.2, 1.6 + Math.random() * 2.4, [0.8, 0.9, 0.95]); } }
+function splash(r) { toWorld(track, r.dist, r.x, 0, v1); v1.y = 0.5; for (let i = 0; i < 70; i++) { v2.set((Math.random() - 0.5) * 26, 16 + Math.random() * 38, (Math.random() - 0.5) * 26); parts.emit(v1, v2, 0.8 + Math.random() * 1.2, 1.6 + Math.random() * 2.4, pal.land ? [0.34, 0.2, 0.24] : [0.8, 0.9, 0.95]); } }
 
 /* ---------- gösterge ---------- */
 let huds = [], mapBase = null;
@@ -261,7 +261,7 @@ function drawHud() {
   });
   drawMap();
 }
-const COL = { marti: '#fbf8ef', vatoz: '#a37bff', kilic: '#ffc917', yengec: '#ff8a2a' };
+const COL = { marti: '#4a8dff', vatoz: '#2fe08a', kilic: '#ffc917', yengec: '#ff3a62' };
 function trackPath(t) { const xs = t.pos.map((p) => p[0]), zs = t.pos.map((p) => p[2]), x0 = Math.min(...xs), z0 = Math.min(...zs), w = Math.max(...xs) - x0, h = Math.max(...zs) - z0; return { x0, z0, w, h }; }
 function drawMap() {
   const cv = $('map'), c = cv.getContext('2d'), S = cv.width;
@@ -287,7 +287,7 @@ function garageCrafts() {
   slots.forEach((c, i) => { if (!c || i > 1) return; c.on = i === 0 || two; c.g.visible = c.on; c.g.userData.shadow.visible = c.on; c.park = new Racer(track, CRAFTS[0], { dist: -16, x: two ? (i ? 2.9 : -2.9) * (U.sunDir.value.dot(v3.set(...track.frame(-16).r)) < 0 ? -1 : 1) * -1 : 0 }); c.trails.forEach((t) => { t.reset(); t.mesh.visible = false; }); });
 }
 function startRace() {
-  store.set('pick', pick); loadTrack(pick.track); audio.start(); cams.forEach((c) => c.clearViewOffset()); paused = false; pickResult = null;
+  store.set('pick2', pick); loadTrack(pick.track); audio.start(); cams.forEach((c) => c.clearViewOffset()); paused = false; pickResult = null;
   const two = pick.mode === 'two', solo = pick.mode === 'time', C = (id) => CRAFTS.find((c) => c.id === id), lv = LEVELS.find((l) => l.id === pick.level);
   let rival = pick.craft[1]; if (!two && rival === pick.craft[0]) rival = CRAFTS[(CRAFTS.findIndex((c) => c.id === rival) + 1) % 4].id;
   const rs = [new Racer(track, C(pick.craft[0]), { x: solo ? 0 : -5, name: two ? T('p1') : T('you') })]; if (!solo) rs.push(new Racer(track, C(two ? pick.craft[1] : rival), { x: 5, name: two ? T('p2') : T('crafts.' + rival)[0] }));

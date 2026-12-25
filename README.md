@@ -5,7 +5,7 @@ English and Japanese. An original game: every car, track, picture, sound and tun
 
 - **Modes:** duel against the computer, two players on one keyboard (split screen), time trial with a ghost
 - **Tracks:** Red Drop (a dark pipe you can drive all the way round, a shortcut off the edge), Lantern Bay, Gale Cape (lightning, crosswind), Aurora Reach (ice, corkscrew), Undertow (undersea glass tunnel)
-- **Cars:** Gull, Manta, Swordfish, Crab
+- **Cars:** Gull, Manta, Swordfish, Crab. Wedge-nosed open-wheelers with hoop wings, fat slicks and spiked hubs
 
 ## Pilots and weather
 
@@ -22,6 +22,8 @@ the winner breaks through with a boost, the loser is thrown into the rail. The c
 With at least 35% wind in the tank, whirl shoots out spikes and spins the car twice. It cuts and throws a rival beside you. If both cars whirl, the blades cross and both are thrown apart.
 
 ## Red Drop
+
+A cracked concrete road lined with oil drums, through a ruined city under a red sky.
 
 - **The pipe:** the road rolls up into a closed tube. Walls and ceiling are road too. The middle is unlit: only headlights, reflectors and pillars that show up late.
 - **The edge:** one stretch has no rail. Leap off it and you land on the road far below, about a quarter of a lap ahead. The landing costs about half the body, so a damaged car is wrecked instead and gains nothing.

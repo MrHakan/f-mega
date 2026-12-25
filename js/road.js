@@ -1,6 +1,6 @@
 // Pist geometrisi: güverte, korkuluk, şeritler, ayaklar, lambalar, viraj levhaları, start takı.
 import * as THREE from 'three/webgpu';
-import { Fn, vec3, vec4, float, uv, mix, sin, fract, abs, max, step, positionWorld, cameraPosition, length, mx_noise_float, normalWorld, attribute, hash, floor, texture, vec2 } from 'three/tsl';
+import { positionLocal, Fn, vec3, vec4, float, uv, mix, sin, fract, abs, max, step, positionWorld, cameraPosition, length, mx_noise_float, normalWorld, attribute, hash, floor, texture, vec2 } from 'three/tsl';
 import { smoothstep } from './tsl-util.js';
 import { drawFlag, plain } from './flags.js';
 import { U, PALETTES } from './sky.js';
@@ -78,6 +78,35 @@ function deckTextures(p) {
   return { col };
 }
 
+const DRUM = 0.82;
+const rgb = (h) => { const c = new THREE.Color(h); return vec3(c.r, c.g, c.b); };
+/** Weathered concrete: hard-edged stains, hairline cracks, streaks along the driving direction. No lane marks. */
+function concrete(p, o = {}) {
+  const m = new THREE.MeshStandardNodeMaterial({ roughness: p.rough, metalness: 0, ...o }); m.colorNode = stained(p); return m;
+}
+const stained = (p) => Fn(() => {
+  const q = positionWorld, n = mx_noise_float(q.mul(0.07)), b = mx_noise_float(q.mul(0.19).add(n.mul(1.6))), f = mx_noise_float(q.mul(0.8)), st = mx_noise_float(vec2(uv().x.mul(90), uv().y.mul(1.6)));
+  const c = mix(rgb(p.deck), rgb(p.deck2), smoothstep(0.1, 0.15, b.add(f.mul(0.12))).mul(0.62)).toVar(); c.assign(mix(c, rgb(p.deck2), smoothstep(0.24, 0.28, n.add(f.mul(0.1))).mul(0.5)));
+  c.mulAssign(st.mul(0.09).add(1)); const cr = smoothstep(0.014, 0.005, abs(mx_noise_float(q.mul(0.21).add(f.mul(0.35)).add(20)))).mul(step(0.2, mx_noise_float(q.mul(0.06).add(7)))); return mix(c, rgb(p.seam), cr.mul(0.6));
+})();
+/** Yellow oil drums shoulder to shoulder along both edges, in chunks so the ones out of view are skipped */
+function drums(track, p, ranges) {
+  const g = new THREE.Group(), geo = new THREE.CylinderGeometry(DRUM, DRUM, 1.05, 14, 1).translate(0, 0.52, 0), m = new THREE.MeshStandardNodeMaterial({ roughness: 0.55, metalness: 0.05 }), M = new THREE.Matrix4(), T = new THREE.Matrix4(), list = [[], []], r = rng(9), l = length(positionLocal.xz), y = positionLocal.y;
+  const lid = step(1.04, y), hoop = step(abs(y.sub(0.36)), 0.045).add(step(abs(y.sub(0.7)), 0.045)), ring = step(abs(l.sub(DRUM * 0.86)), 0.035); m.colorNode = mix(mix(rgb(p.kerb[1]), rgb(p.kerb[0]), smoothstep(0.1, 0.95, y).mul(0.7)).mul(hoop.mul(-0.45).add(1)), rgb(p.kerb[0]).mul(ring.mul(-0.5).add(1)), lid);
+  for (const [a, b] of ranges) { const n = Math.floor((b - a) / (DRUM * 2.03)); for (let i = 0; i < n; i++) { const s = a + (i + 0.5) * (b - a) / n, lim = track.lim(s); for (const k of [0, 1]) { frameMatrix(track, s, (k ? 1 : -1) * (lim + DRUM), -0.02, M); list[k].push(M.clone().multiply(T.makeRotationY(r() * 6)).multiply(T.makeRotationX((r() - 0.5) * 0.05))); } } }
+  for (const side of list) for (let i = 0; i < side.length; i += 110) { const c = side.slice(i, i + 110), im = new THREE.InstancedMesh(geo, m, c.length); c.forEach((q, j) => im.setMatrixAt(j, q)); im.computeBoundingSphere(); im.userData = { cull: true, ink: 0.7 }; g.add(im); }
+  return g;
+}
+/** Start: a bare steel gallows with a hanging signal box */
+function signal(track) {
+  const g = new THREE.Group(), hw = track.hw + 3.4, steel = new THREE.MeshStandardNodeMaterial({ color: '#4a464e', roughness: 0.7, metalness: 0.3 }), box = new THREE.MeshStandardNodeMaterial({ color: '#8b8d90', roughness: 0.6 }), dark = new THREE.MeshStandardNodeMaterial({ color: '#1a171d', roughness: 0.6 }), add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
+  for (const s of [-1, 1]) { for (const [a, b] of [[-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7]]) add(new THREE.BoxGeometry(0.2, 19, 0.2), steel, s * hw + a, 7, b); for (let i = 0; i < 7; i++) add(new THREE.BoxGeometry(0.12, 2.6, 0.12), steel, s * hw, 1.5 + i * 2.2, 0.7).rotation.z = (i % 2 ? 1 : -1) * 0.62; }
+  for (const [y, z] of [[15.9, -0.7], [15.9, 0.7], [14.5, 0]]) add(new THREE.BoxGeometry(hw * 2 + 2, 0.24, 0.24), steel, 0, y, z); for (let i = 0; i < 18; i++) add(new THREE.BoxGeometry(0.12, 1.9, 0.12), steel, -hw + (i + 0.5) * hw / 9, 15.2, 0.35).rotation.z = (i % 2 ? 1 : -1) * 0.7;
+  for (const x of [-0.5, 0.5]) add(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 6), dark, x, 13.6, 0); add(new THREE.BoxGeometry(2, 6.2, 0.9), box, 0, 9.6, 0); add(new THREE.BoxGeometry(1.6, 5.8, 1), dark, 0, 9.6, 0);
+  [['#ff2a2a', 3], ['#ffb21c', 2.4], ['#ffb21c', 2.4], ['#38ff7a', 2]].forEach(([c, k], i) => { for (const z of [-1, 1]) { const on = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(c).multiplyScalar(k * (i ? 0.45 : 1)) }), o = add(new THREE.CylinderGeometry(0.52, 0.52, 0.12, 20).rotateX(Math.PI / 2), on, 0, 11.75 - i * 1.42, z * 0.54); o.castShadow = false; } });
+  g.applyMatrix4(frameMatrix(track, 4, 0, 0)); return g;
+}
+
 export function buildRoad(track, p) {
   const g = new THREE.Group(), L = track.length, hw = track.hw, wet = p.weather === 'rain';
   const gaps = track.gaps.map((q) => [q.s0, q.s1]), opens = track.zones.filter((z) => z.type === 'open').map((z) => [z.s0, z.s1]);
@@ -85,12 +114,14 @@ export function buildRoad(track, p) {
   const add = (geo, mat, o = {}) => { const m = new THREE.Mesh(geo, mat); Object.assign(m, { receiveShadow: true }, o); g.add(m); return m; };
 
   // güverte
-  const tex = deckTextures(p), deck = new THREE.MeshStandardNodeMaterial({ map: tex.col, roughness: p.rough, metalness: 0.05 });
+  const deck = p.land ? concrete(p) : new THREE.MeshStandardNodeMaterial({ map: deckTextures(p).col, roughness: p.rough, metalness: 0.05 });
   if (wet || p.rough < 0.3) deck.roughnessNode = Fn(() => { const n = mx_noise_float(positionWorld.xz.mul(0.16)).mul(0.5).add(0.5); return mix(float(p.rough * 0.35), float(p.rough * 1.9), smoothstep(0.35, 0.6, n)); })();
   const top = []; for (let i = 0; i <= 8; i++) top.push([-hw + 2 * hw * i / 8, 0]);
   add(extrude(track, top, solid), deck).userData.ink = 0.42;
   const hull = new THREE.MeshStandardNodeMaterial({ color: p.seam, roughness: 0.7, metalness: 0.2, side: THREE.DoubleSide });
-  add(extrude(track, [[hw, 0], [hw + 0.75, -0.55], [hw * 0.5, -2.3], [-hw * 0.5, -2.3], [-hw - 0.75, -0.55], [-hw, 0]], solid), hull);
+  const hx = p.land ? hw + DRUM * 2 : hw; // the drums stand on a shoulder outside the driving line
+  add(extrude(track, [[hx, 0], [hx + 0.75, -0.55], [hw * 0.5, -2.3], [-hw * 0.5, -2.3], [-hx - 0.75, -0.55], [-hx, 0]], solid), hull);
+  if (p.land) for (const sg of [-1, 1]) add(extrude(track, sg > 0 ? [[hw, 0], [hx, 0]] : [[-hx, 0], [-hw, 0]], solid), deck).userData.ink = 0.42;
   // uç kapakları (boşluk ağızları)
   const lip = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(p.glow).multiplyScalar(2.4) });
   for (const [a, b] of gaps) for (const [s, y] of [[a - 0.2, track.surface(a - 0.05)?.y || 0], [b + 0.2, 0]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(hw * 2 + 1.4, 0.32, 0.4), lip); m.applyMatrix4(frameMatrix(track, s, 0, y - 0.1)); g.add(m); }
@@ -99,10 +130,11 @@ export function buildRoad(track, p) {
   const railMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.45, side: THREE.DoubleSide }), k0 = new THREE.Color(p.kerb[0]), k1 = new THREE.Color(p.kerb[1]);
   railMat.colorNode = mix(vec3(k0.r, k0.g, k0.b), vec3(k1.r, k1.g, k1.b), step(0.5, fract(uv().y)));
   const tube = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(p.glow).multiplyScalar(p.glowI) });
+  if (p.land) g.add(drums(track, p, railed));
   for (const sg of [-1, 1]) {
     const prof = [[hw, 0], [hw + 0.08, 0.75], [hw + 0.55, 0.75], [hw + 0.75, -0.55]].map(([x, y]) => [x * sg, y]), t = [[hw + 0.1, 0.75], [hw + 0.12, 0.98], [hw + 0.48, 0.98], [hw + 0.52, 0.75]].map(([x, y]) => [x * sg, y]);
     if (sg > 0) { prof.reverse(); t.reverse(); }
-    add(extrude(track, prof, railed, { vScale: 1 / 8 }), railMat); const tm = add(extrude(track, t, railed), tube, { receiveShadow: false }); tm.material.side = THREE.DoubleSide;
+    if (!p.land) { add(extrude(track, prof, railed, { vScale: 1 / 8 }), railMat); const tm = add(extrude(track, t, railed), tube, { receiveShadow: false }); tm.material.side = THREE.DoubleSide; }
     if (bare.length) add(extrude(track, [[hw * sg - 0.5, 0.05], [hw * sg + 0.5, 0.05]], bare, { vScale: 1 / 4 }), warnMat());
   }
 
@@ -118,8 +150,8 @@ export function buildRoad(track, p) {
 
   const tun = track.zones.find((z) => z.type === 'tunnel'); if (tun) { const tg = tunnel(track, p, tun); g.userData.leaks = tg.userData.leaks; g.add(tg); }
   if (tz) g.add(pipe(track, p));
-  const roofed = tun || tz; g.add(pylons(track, p), lamps(track, p, roofed ? cut(L, [...gaps, ...opens, [roofed.s0, roofed.s1]]) : railed), boards(track, p), gantry(track, p));
-  g.traverse((m) => { if (m.isMesh) m.frustumCulled = m.isInstancedMesh ? false : m.frustumCulled; });
+  const roofed = tun || tz; g.add(pylons(track, p), boards(track, p), p.land ? signal(track) : gantry(track, p)); if (!p.land) g.add(lamps(track, p, roofed ? cut(L, [...gaps, ...opens, [roofed.s0, roofed.s1]]) : railed));
+  g.traverse((m) => { if (m.isMesh) m.frustumCulled = m.isInstancedMesh ? !!m.userData.cull : m.frustumCulled; });
   return g;
 }
 
@@ -146,24 +178,26 @@ const iceMat = () => {
 function pipe(track, p) {
   const g = new THREE.Group(), z = track.tube, len = z.s1 - z.s0, hw = track.hw, add = (geo, mat, ink = 0.42) => { const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.userData.ink = ink; g.add(m); return m; };
   const s = uv().y.mul(32), u = uv().x, da = z.s0 + len * 0.27, db = z.s1 - len * 0.13, dark = smoothstep(da, da + 45, s).mul(smoothstep(db, db - 45, s)), near = smoothstep(125, 12, length(positionWorld.sub(cameraPosition)));
-  const col = (h) => { const c = new THREE.Color(h); return vec3(c.r, c.g, c.b); }, cell = fract(u.mul(20)), row = fract(s.div(9)), id = floor(u.mul(20)).add(floor(s.div(9)).mul(37));
-  const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.46, metalness: 0.25 }), seam = max(step(cell, 0.035), step(row, 0.03)), chev = step(0.5, fract(s.div(6).add(abs(u.sub(0.5)).mul(9))));
-  m.colorNode = mix(mix(mix(col(p.deck), col(p.deck2), hash(id.add(300)).mul(0.9)), col(p.kerb[1]), step(abs(fract(u.mul(4)).sub(0.5)), 0.05).mul(chev)), col(p.seam), seam);
-  const strip = step(abs(fract(u.mul(4).add(0.5)).sub(0.5)), 0.018), run = smoothstep(0.45, 1, fract(s.mul(0.021).sub(U.time.mul(1.5)))).mul(1.6).add(0.55);
-  const eye = step(abs(fract(u.mul(12)).sub(0.5)), 0.045).mul(step(abs(fract(s.div(11)).sub(0.5)), 0.045));
-  m.emissiveNode = vec3(2.6, 0.5, 0.22).mul(strip).mul(run).mul(dark.oneMinus()).add(vec3(2.4, 1.5, 0.5).mul(eye).mul(dark).mul(near));
+  // cast concrete: eight facets, slab joints, a darker floor slab, and rows of oval yellow lamps that go out where the dark starts
+  const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.8, metalness: 0 }), fu = fract(u.mul(8)), facet = abs(fu.sub(0.5)), row = fract(s.div(11)), floorBand = step(abs(u.sub(0.5)), 0.082), slab = fract(s.div(5.5));
+  const seam = max(step(0.488, facet), step(row, 0.022)), curb = step(abs(abs(u.sub(0.5)).sub(0.085)), 0.0035), base = stained({ ...p, deck: '#8d918a', deck2: '#6c716b' }), tone = hash(floor(u.mul(8)).add(floor(s.div(11)).mul(37)).add(300)).mul(0.22).add(0.86);
+  m.colorNode = mix(mix(base.mul(tone).mul(facet.mul(-0.5).add(1.1)), rgb(p.deck2).mul(0.62).mul(step(slab, 0.03).mul(-0.5).add(1)), floorBand), rgb(p.seam).mul(0.6), max(seam.mul(floorBand.oneMinus()), curb));
+  const lx = fract(u.mul(8)).sub(0.5).mul(7.07), ly = fract(s.div(11)).sub(0.5).mul(11), up = step(0.1, abs(u.sub(0.5))), oval = (rx, ry) => smoothstep(1, 0.9, vec2(lx.div(rx), ly.div(ry)).length()), alt = step(0.5, fract(floor(u.mul(8)).mul(0.5).add(0.25)));
+  const lamp = oval(0.34, 1).mul(up).mul(alt), halo = smoothstep(1, 0, vec2(lx.div(2.6), ly.div(4.6)).length()).mul(up).mul(alt);
+  m.emissiveNode = vec3(2.9, 2.05, 0.3).mul(lamp).add(vec3(0.42, 0.32, 0.09).mul(halo)).add(base.mul(vec3(0.3, 0.26, 0.17)).mul(seam.oneMinus())).mul(dark.oneMinus()).add(vec3(2.6, 0.75, 0.12).mul(oval(0.17, 0.75)).mul(up).mul(alt).mul(dark));
   add(extrude(track, Array.from({ length: 57 }, (_, i) => [-hw + 2 * hw * i / 56, 0]), [[z.s0, z.s1]], { ramp: false }), m);
   add(extrude(track, Array.from({ length: 29 }, (_, i) => [hw - 2 * hw * i / 28, -0.75]), [[z.s0, z.s1]], { ramp: false }), new THREE.MeshStandardNodeMaterial({ color: p.seam, roughness: 0.6, metalness: 0.3, side: THREE.DoubleSide }), 0.85);
   // rings: they carry the sense of speed once the walls go black
   const a = z.s0 + 95, n = Math.floor((len - 190) / 22) + 1, dk = new Float32Array(n), M = new THREE.Matrix4(), rg = new THREE.TorusGeometry(TUBE_R - 0.05, 0.16, 6, 44), rm = new THREE.MeshBasicNodeMaterial(), im = new THREE.InstancedMesh(rg, rm, n);
   for (let i = 0; i < n; i++) { const q = a + i * 22; dk[i] = track.dark(q); im.setMatrixAt(i, frameMatrix(track, q, 0, TUBE_R, M)); } rg.setAttribute('dk', new THREE.InstancedBufferAttribute(dk, 1));
-  rm.colorNode = mix(vec3(2.4, 0.42, 0.2), vec3(0.05, 0.012, 0.016).add(vec3(0.5, 0.12, 0.07).mul(near)), attribute('dk', 'float')); im.userData.ink = 0.4; im.frustumCulled = false; g.add(im);
-  const mouth = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(p.glow).multiplyScalar(2.2) });
-  for (const q of [a - 3, z.s1 - 92]) { const t = new THREE.Mesh(new THREE.TorusGeometry(TUBE_R + 1.1, 0.75, 8, 48), mouth); t.applyMatrix4(frameMatrix(track, q, 0, TUBE_R)); g.add(t); }
+  rm.colorNode = mix(vec3(0.075, 0.078, 0.07), vec3(0.02, 0.012, 0.012).add(vec3(0.3, 0.1, 0.05).mul(near)), attribute('dk', 'float')); im.userData.ink = 0.4; im.frustumCulled = false; g.add(im);
+  const mouth = new THREE.MeshStandardNodeMaterial({ color: '#4d4f4c', roughness: 0.9 }), bulb = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(p.glow).multiplyScalar(2.6) });
+  for (const q of [a - 3, z.s1 - 92]) { const t = new THREE.Mesh(new THREE.TorusGeometry(TUBE_R + 1.7, 1.7, 6, 32), mouth), b = new THREE.InstancedMesh(new THREE.SphereGeometry(0.34, 10, 8), bulb, 22); t.scale.z = 1.6; for (let i = 0; i < 22; i++) { const a2 = i / 22 * 6.2832; b.setMatrixAt(i, M.makeTranslation(Math.cos(a2) * (TUBE_R + 1.4), Math.sin(a2) * (TUBE_R + 1.4), q < z.s0 + 200 ? 2.7 : -2.7)); } b.userData.ink = 0.3; const o = new THREE.Group(); o.add(t, b); o.applyMatrix4(frameMatrix(track, q, 0, TUBE_R)); g.add(o); }
   // pillars
   const pm = new THREE.MeshStandardNodeMaterial({ roughness: 0.55 }), hz = step(0.5, fract(uv().y.mul(9).add(uv().x.mul(2)))), glowN = smoothstep(210, 60, length(positionWorld.sub(cameraPosition))); pm.colorNode = mix(vec3(0.02, 0.018, 0.03), vec3(1, 0.62, 0.03), hz); pm.emissiveNode = vec3(1.5, 0.75, 0.06).mul(hz).mul(glowN);
   const cap = new THREE.MeshStandardNodeMaterial({ color: '#1c1820', roughness: 0.5, metalness: 0.5 });
-  for (const f of track.posts) { const o = new THREE.Group(); o.add(new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, TUBE_R * 2, 14), pm)); for (const sg of [-1, 1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(sg > 0 ? 1.9 : 1.05, sg > 0 ? 1.05 : 1.9, 1.3, 14), cap); c.position.y = sg * (TUBE_R - 0.6); o.add(c); } o.applyMatrix4(frameMatrix(track, f.s0, f.x, TUBE_R)); g.add(o); }
+  const eye = new THREE.MeshBasicNodeMaterial(); eye.colorNode = vec3(2.6, 2.3, 0.35).mul(glowN.mul(0.85).add(0.15));
+  for (const f of track.posts) { const o = new THREE.Group(); for (const v of [-1, 1]) for (const [ex, ey] of [[0, 0.95], [-0.62, 0], [0.62, 0]]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 10).scale(1, 1, 0.5), eye); e.position.set(ex, v * (3.6 - ey), 0.95); o.add(e); } o.add(new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, TUBE_R * 2, 14), pm)); for (const sg of [-1, 1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(sg > 0 ? 1.9 : 1.05, sg > 0 ? 1.05 : 1.9, 1.3, 14), cap); c.position.y = sg * (TUBE_R - 0.6); o.add(c); } o.applyMatrix4(frameMatrix(track, f.s0, f.x, TUBE_R)); g.add(o); }
   return g;
 }
 

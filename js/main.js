@@ -361,11 +361,14 @@ function wire() {
   document.title = TITLE; $('logo').textContent = TITLE; preload();
   input.bindTouch($('touch')); const touch = () => { if (!input.touch.on) { input.touch.on = true; body.classList.add('touching'); } }; if (coarse) touch(); addEventListener('touchstart', touch, { passive: true });
   document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true); if (audio.c) document.hidden ? audio.c.suspend() : audio.c.resume(); }); addEventListener('resize', () => eng.resize());
+  // framed on mrhakan.github.io: its window was minimised; frame() wakes up once the frame is on screen again
+  addEventListener('message', (e) => { if (e.origin !== location.origin || e.data?.type !== 'game-pause') return; setPause(true); asleep = true; audio.c?.suspend(); });
 }
 
 /* ---------- döngü ---------- */
-let last = 0, slow = 0, fast = 0;
+let last = 0, slow = 0, fast = 0, asleep = false;
 function frame(now) {
+  if (asleep) { if (!window.frameElement?.getClientRects().length) return; asleep = false; last = now; audio.c?.resume(); }
   const raw = (now - last) / 1000; last = now; const dt = clamp(raw, 0, 0.06); if (!Q.has('sabit')) adapt(raw); step(dt); draw(paused ? 0 : dt);
   for (const b of input.end()) { if (state === 'race' && !paused) { if (b === 9) setPause(true); } else if (b === 0) document.activeElement?.click?.(); else if (b === 1) escape_(); else if (b === 9 && paused) setPause(false); else if (b >= 12 && b <= 15) focusMove(...[[0, -1], [0, 1], [-1, 0], [1, 0]][b - 12]); }
 }

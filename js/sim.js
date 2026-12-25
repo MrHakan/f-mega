@@ -1,6 +1,6 @@
 // Yarış fiziği, yapay zekâ ve kurallar. Pist uzayında çalışır:
 //   dist = eksen boyunca toplam yol, x = eksene yanal uzaklık (+ sağ), y = yoldan yükseklik.
-import { clamp, lerp } from './track.js';
+import { clamp, lerp, TUBE_R, TUBE_W } from './track.js';
 
 export const CRAFTS = [
   { id: 'marti', vmax: 118, accel: 44, turn: 1.12, grip: 5.6, mass: 1, bars: [7, 7, 7, 6] },
@@ -9,11 +9,13 @@ export const CRAFTS = [
   { id: 'yengec', vmax: 116.5, accel: 42, turn: 1.06, grip: 5.9, mass: 1.5, bars: [6, 6, 6, 10] },
 ];
 export const LEVELS = [
-  { id: 'cirak', pace: 0.93, wobble: 1.6, hit: 0.15, boost: 60, taps: 2.3 },
-  { id: 'kaptan', pace: 0.985, wobble: 0.8, hit: 0.45, boost: 40, taps: 3.7 },
-  { id: 'reis', pace: 1.02, wobble: 0.3, hit: 0.75, boost: 25, taps: 5 },
+  { id: 'cirak', pace: 0.93, wobble: 1.6, hit: 0.15, boost: 60, taps: 2.3, dive: 0.1 },
+  { id: 'kaptan', pace: 0.985, wobble: 0.8, hit: 0.45, boost: 40, taps: 3.7, dive: 0.45 },
+  { id: 'reis', pace: 1.02, wobble: 0.3, hit: 0.75, boost: 25, taps: 5, dive: 0.8 },
 ];
-export const NO_INPUT = Object.freeze({ steer: 0, gas: 0, brake: 0, boost: 0, drift: 0, dash: 0 });
+export const NO_INPUT = Object.freeze({ steer: 0, gas: 0, brake: 0, boost: 0, drift: 0, dash: 0, whirl: 0 });
+/** Whirl: spikes out, two full turns. Reach is measured between car centres. */
+export const WHIRL = { cost: 35, time: 0.85, reach: 5.4, along: 6.6 };
 
 const G = 50, ASSIST = 0.35, HALF = 1.7;
 // Kilitlenme: arabalar arası mesafe, en uzun süre, bir itişin ağırlığı
@@ -24,7 +26,7 @@ export class Racer {
     Object.assign(this, {
       track, craft, name, dist, x, y: 0, v: 0, hd: 0, vd: 0, vy: 0, slopeV: 0, steer: 0, dashV: 0, dashT: 0,
       hull: 100, wind: 30, air: false, out: 0, safe: 0, gustT: 0, stall: 0, spin: 0, draft: 0, crossT: 0,
-      boosting: false, drifting: false, padOn: null, pace: 1, press: null, held: false, events: [],
+      boosting: false, drifting: false, padOn: null, whirlT: 0, whirlHit: false, over: false, pace: 1, press: null, held: false, events: [],
       lapTimes: [], lapDone: 0, finish: null, topV: 0, gasOn: 0,
     });
   }
@@ -37,8 +39,16 @@ export class Racer {
   respawn() {
     const s = this.track.wrap(this.dist);
     for (const g of this.track.gaps) if (s > g.s0 - 40 && s < g.s1 + 6) this.dist += g.s1 + 12 - s;
-    Object.assign(this, { x: 0, y: 0, v: 48, hd: 0, vd: 0, vy: 0, dashV: 0, air: false, out: 0, safe: 1.8, spin: 0, hull: Math.max(this.hull, 45) });
+    Object.assign(this, { x: 0, y: 0, v: 48, hd: 0, vd: 0, vy: 0, dashV: 0, air: false, over: false, whirlT: 0, out: 0, safe: 1.8, spin: 0, hull: Math.max(this.hull, 45) });
     this.emit('respawn');
+  }
+  /** Fell off an open edge and came down on the road below */
+  drop(q) {
+    const from = this.dist, cost = 48;
+    let d = this.track.wrap(q.s - this.track.wrap(this.dist)); if (d > this.track.length / 2) d -= this.track.length;
+    this.emit('dive', { dx: q.x - this.x, dy: -this.y, turn: q.turn, gain: d });
+    const hd = clamp(this.hd + q.turn, -0.5, 0.5); Object.assign(this, { x: q.x, y: 0, vy: 0, air: false, over: false, hd, vd: hd * 0.5, dashV: 0, stall: 0.9, v: this.v * 0.25 }); this.dist += d;
+    this.hurt(cost * this.craft.mass); if (this.out > 0) this.dist = from; // too damaged to survive the landing: no shortcut
   }
   /** Kilitlenme sırasında: yol takibi otomatik, yanal konumu düello belirler */
   glide(dt, x, lean, v) {
@@ -54,7 +64,7 @@ export class Racer {
     else { this.v = 58; this.gustT = 1; this.emit('launch', { q: 2 }); }
   }
   step(dt, inp, t) {
-    for (const k of ['safe', 'gustT', 'stall', 'spin', 'dashT']) if (this[k] > 0) this[k] -= dt;
+    for (const k of ['safe', 'gustT', 'stall', 'spin', 'dashT', 'whirlT']) if (this[k] > 0) this[k] -= dt;
     if (this.out > 0) {
       if (this.y > -60 && this.air) { this.vy -= G * dt; this.y += this.vy * dt; this.dist += this.v * 0.4 * dt; }
       else if (!this.air) { this.v = this.track.surface(this.dist + 6) ? this.v * Math.exp(-2.1 * dt) : 0; this.dist += this.v * dt; this.gasOn = 0; this.boosting = false; } // enkaz kayar
@@ -70,8 +80,9 @@ export class Racer {
 
     // yön
     this.drifting = !!inp.drift && !this.air && this.v > 35 && Math.abs(this.steer) > 0.12;
-    const turn = c.turn * (this.drifting ? 1.42 : 1) * (this.air ? 0.45 : 1) * (0.5 + 0.5 * Math.min(1, this.v / 45));
-    const k = tr.curv(s), ds = this.v * Math.cos(this.vd) / Math.max(0.5, 1 - k * this.x);
+    if (inp.whirl && this.whirlT <= 0 && this.wind >= WHIRL.cost && this.v > 30 && this.spin <= 0) { this.wind -= WHIRL.cost; this.whirlT = WHIRL.time; this.whirlHit = false; this.emit('whirl'); }
+    const curl = tr.curl(s), turn = c.turn * (this.whirlT > 0 ? 0.55 : 1) * (this.drifting ? 1.42 : 1) * (this.air ? 0.45 : 1) * (0.5 + 0.5 * Math.min(1, this.v / 45));
+    const k = tr.curv(s), ds = this.v * Math.cos(this.vd) / Math.max(0.5, 1 - k * tr.lat(s, this.x));
     const curve = k * ds * dt * (1 - ASSIST);
     this.hd = clamp(this.hd + this.steer * turn * dt - curve, -1.15, 1.15);
     this.vd -= curve;
@@ -104,21 +115,27 @@ export class Racer {
     this.crossT = cw ? cw.dir * (0.65 + 0.35 * Math.sin(t * 2.6)) : 0;
     const side = this.v * Math.sin(this.vd) + this.dashV + this.crossT * 9 * (this.air ? 1.5 : 1);
     this.x += side * dt; this.dist += ds * dt;
+    if (curl) { this.x -= Math.sin(curl / TUBE_R * this.x) * 9 * dt; if (curl > 0.999 && Math.abs(this.x) > TUBE_W / 2) this.x -= Math.sign(this.x) * TUBE_W; } // gravity pulls you off the wall
 
     // düşey
     if (!this.air) {
       if (surf) { this.y = surf.y; this.slopeV = surf.slope * this.v; }
-      else { this.air = true; this.vy = off ? 0 : this.slopeV; if (!off) this.emit('jump'); }
+      else { this.air = true; this.over = open && off; this.vy = off ? 0 : this.slopeV; this.emit(off ? 'over' : 'jump'); }
     } else {
       this.vy -= G * dt; this.y += this.vy * dt;
+      if (this.over && tr.def.dive) { // the car straightens out and leans toward the road below
+        const q = Math.exp(-1.6 * dt), n = this.y < -4 && tr.below(this.dist, this.x, this.y, 26); this.hd *= q; this.vd *= q;
+        if (n) { const m = Math.abs(n.x) - (tr.hw - 4); if (m > 0) this.x -= Math.sign(n.x) * Math.min(m, 20 * dt); }
+      }
       if (surf && this.y <= surf.y && this.y > surf.y - 2.6 && this.vy < 0) {
-        this.emit('land', { hit: -this.vy }); this.air = false; this.y = surf.y; this.vy = 0;
+        this.emit('land', { hit: -this.vy }); this.air = false; this.over = false; this.y = surf.y; this.vy = 0;
+      } else if (this.over && tr.def.dive && this.y > -64) { if (this.y < -12) { const q = tr.below(this.dist, this.x, this.y); if (q && q.h < 0.6) { this.drop(q); return; } }
       } else if (this.y < -9) { this.emit('fall'); this.out = 1.5; this.hull = Math.max(20, this.hull - 12); return; }
     }
 
     // korkuluk
-    const lim = tr.hw - HALF;
-    if (!open && Math.abs(this.x) > lim && this.y > -2) {
+    const lim = tr.lim(this.dist) - HALF;
+    if (!open && curl <= 0.999 && Math.abs(this.x) > lim && this.y > -2) {
       const sg = Math.sign(this.x), hit = side * sg;
       this.x = sg * lim;
       if (hit > 0) {
@@ -131,6 +148,12 @@ export class Racer {
       this.v -= 14 * dt; if (this.v > 20) this.emit('scrape', { side: sg });
     }
 
+    // pillars run from floor to ceiling, so the spot opposite is blocked too
+    if (curl) for (const p of tr.posts) if (this.safe <= 0 && Math.abs(tr.wrap(this.dist) - p.s0) < 1.6) {
+      const a = tr.side(this.dist, this.x, p.x), b = tr.side(this.dist, this.x, p.x + TUBE_W / 2), d = Math.abs(a) < Math.abs(b) ? a : b;
+      if (Math.abs(d) < 2.5) { const sg = Math.sign(d) || 1; this.v *= 0.5; this.x += sg * (2.6 - Math.abs(d)); this.dashV = sg * 16; this.spin = 0.45; this.hurt(24); this.emit('post', { side: -sg }); this.safe = Math.max(this.safe, 0.5); }
+    }
+
     // şeritler
     const pad = this.air ? null : tr.pad(this.dist, this.x);
     if (pad && pad.type === 'gust' && this.padOn !== pad) { this.gustT = 0.85; this.v += 14; this.wind = Math.min(100, this.wind + 14); this.emit('gust'); }
@@ -141,9 +164,9 @@ export class Racer {
 
 /** Yapay zekâ: ileri bakan yarış çizgisi + şeritleri kovalama + temas hamleleri. */
 export class Pilot {
-  constructor(level = LEVELS[1], seed = 1) { this.lv = level; this.seed = seed; this.inp = { ...NO_INPUT }; this.t = seed * 7; this.jab = 2; }
+  constructor(level = LEVELS[1], seed = 1) { this.lv = level; this.seed = seed; this.inp = { ...NO_INPUT }; this.t = seed * 7; this.jab = 2; this.whet = 4; }
   think(dt, me, race) {
-    this.t += dt; this.jab -= dt;
+    this.t += dt; this.jab -= dt; this.whet -= dt;
     if (race.clash && (race.clash.l === me || race.clash.r === me)) { // kilitliyken: ritimle rakibe yüklen
       const dir = race.clash.l === me ? 1 : -1, i = this.inp; this.beat = (this.beat || 0) + dt * this.lv.taps * (0.75 + 0.5 * Math.sin(this.t * 3 + this.seed) ** 2); const on = this.beat % 1 < 0.5; return Object.assign(i, { steer: on ? dir : 0, gas: 1, brake: 0, boost: 0, drift: 0, dash: 0 });
     }
@@ -168,8 +191,13 @@ export class Pilot {
       else if (d > 6 && d < 13 && Math.abs(dx) < 3.4) tx = me.x + (dx > 0 ? -5 : 5);
       else if (d > 13 && d < 60 && Math.abs(kNear) < 0.004) tx = lerp(tx, o.x, 0.6);
     }
+    { let post = null, near = 150; for (const p of tr.posts) { const d = tr.wrap(p.s0 - s); if (d < near) { near = d; post = p; } } // only the next pillar counts
+      if (post && Math.abs(tx - post.x) < 5.6) { const sg = Math.abs(me.x - post.x) > 0.6 ? Math.sign(me.x - post.x) : this.seed % 2 ? 1 : -1; tx = post.x + sg * 5.6; } }
     tx = clamp(tx, -hw, hw);
-    const aim = clamp(Math.atan2(tx - me.x, look), -0.5, 0.5) - Math.asin(clamp(me.crossT * 9 / Math.max(30, me.v), -0.4, 0.4));
+    const z = tr.def.dive && tr.zone('open', s); // jump for the road below?
+    if (z) { const n = Math.floor(me.dist / tr.length); if (this.diveLap !== n) { this.diveLap = n; this.leap = me.hull > 62 && Math.random() < this.lv.dive; } if (this.leap && (me.over || s < z.s0 + (z.s1 - z.s0) * 0.45)) { tx = 20; i.dash = 0; } }
+    i.whirl = 0; if (this.whet <= 0 && me.wind > WHIRL.cost) for (const o of race.racers) if (o !== me && !o.out && Math.abs(race.gap(o, me)) < 5.5 && Math.abs(tr.side(me.dist, o.x, me.x)) < 5) { this.whet = 2.4; if (Math.random() < this.lv.hit) i.whirl = 1; }
+    const aim = clamp(Math.atan2(tx - me.x, look), -0.5, 0.5) - Math.asin(clamp((me.crossT * 9 - Math.sin(tr.curl(s) / TUBE_R * me.x) * 9) / Math.max(30, me.v), -0.4, 0.4));
     const ff = kNear * me.v * (1 - ASSIST) / me.craft.turn;
     i.steer = clamp((aim - me.hd) * 4.2 + ff, -1, 1);
     i.drift = Math.abs(ff) > 0.86 && Math.abs(i.steer) > 0.8 ? 1 : 0;
@@ -220,6 +248,7 @@ export class Race {
   /** Önümüzde uçurum, korkuluksuz bölüm ya da bitiş yoksa kilitlenme güvenli */
   clear(r, d = 330) {
     const tr = this.track, s = tr.wrap(r.dist); if (tr.gaps.some((g) => tr.wrap(g.s0 - s) < d || tr.wrap(s - g.s0) < 60)) return false;
+    if (tr.tube && (tr.zone('tube', s) || tr.wrap(tr.tube.s0 - s) < d)) return false;
     if (tr.zone('open', s) || tr.zone('open', s + d / 2) || tr.zone('open', s + d)) return false;
     return this.laps * tr.length - r.dist > d + 60;
   }
@@ -254,7 +283,8 @@ export class Race {
     for (const r of rs) r.draft = Math.max(0, r.draft - dt * 2.5);
     for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
       const a = rs[i], b = rs[j]; if (a.out > 0 || b.out > 0 || a.ghost || b.ghost) continue;
-      const d = this.gap(a, b), dx = a.x - b.x;
+      const d = this.gap(a, b), dx = this.track.side(a.dist, a.x, b.x);
+      if ((a.whirlT > 0 || b.whirlT > 0) && Math.abs(d) < WHIRL.along && Math.abs(dx) < WHIRL.reach && Math.abs(a.y - b.y) < 2.5) this.slash(a, b, Math.sign(dx) || 1);
       const [front, back] = d > 0 ? [a, b] : [b, a], ad = Math.abs(d);
       if (ad > 6 && ad < 48 && Math.abs(dx) < 3.4 && back.v > 50) back.draft = Math.min(1, back.draft + dt * 5);
       if (ad > 6 || Math.abs(dx) > 3.5 || Math.abs(a.y - b.y) > 2) continue;
@@ -277,6 +307,14 @@ export class Race {
         }
       }
     }
+  }
+
+  /** Spikes meet a car. sg: side of a as seen from b. Two whirls cancel out and throw both apart. */
+  slash(a, b, sg) {
+    const A = a.whirlT > 0 && !a.whirlHit, B = b.whirlT > 0 && !b.whirlHit; if (!A && !B) return;
+    if (a.whirlT > 0 && b.whirlT > 0) { for (const [r, s] of [[a, sg], [b, -sg]]) { r.whirlHit = true; r.whirlT = Math.min(r.whirlT, 0.2); r.dashV = s * 20; r.emit('parry', { side: -s }); } return; }
+    const [w, z, s] = A ? [a, b, -sg] : [b, a, sg]; if (z.safe > 0) return;
+    w.whirlHit = true; z.v *= 0.74; z.spin = 0.5; z.dashV = s * 30 / Math.sqrt(z.craft.mass); z.dashT = 0.6; z.hurt(20); w.emit('slash', { side: s }); z.emit('slashed', { side: -s });
   }
 
   storm(dt) {

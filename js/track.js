@@ -15,8 +15,28 @@ export const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
     cross : yan rüzgâr bölümü (dir: +1 sağa iter)
     ice   : düşük tutunma
     twist : yolun kendi ekseninde tam dönüşü
+    tube  : the road curls up into a closed pipe; walls and ceiling are drivable, the middle is unlit
+    post  : pillar across the pipe, floor to ceiling
+  dive: leaving an open edge can land you on a lower stretch of the same road
 */
 export const TRACKS = [
+  {
+    id: 'kizil',
+    width: 12, laps: 3, dive: true,
+    pts: [
+      [-200, 400, 60], [100, 400, 60], [400, 390, 62], [600, 310, 68], [685, 140, 76], [690, -60, 80], [690, -270, 80],
+      [765, -440, 77], [925, -500, 72], [1080, -420, 66], [1125, -240, 59], [1080, -60, 52], [945, 40, 46], [800, 10, 42], [715, -120, 39],
+      [708, -310, 37], [670, -500, 37], [560, -650, 39], [390, -725, 42], [170, -745, 46], [-60, -725, 48], [-280, -690, 47], [-470, -590, 46],
+      [-590, -420, 48], [-620, -220, 54], [-570, -40, 60], [-600, 140, 63], [-550, 310, 61], [-400, 395, 60],
+    ],
+    features: [
+      { type: 'gust', at: 0.045, x: 0, len: 34 }, { type: 'gust', at: 0.265, x: -4, len: 30 }, { type: 'dock', at: 0.315, x: 6.5, len: 74 },
+      { type: 'open', from: 0.181, to: 0.217 }, { type: 'gust', at: 0.445, x: 4, len: 30 },
+      { type: 'tube', from: 0.525, to: 0.74 },
+      { type: 'post', at: 0.605, x: 0, len: 2 }, { type: 'post', at: 0.632, x: 6, len: 2 }, { type: 'post', at: 0.656, x: -6, len: 2 }, { type: 'post', at: 0.68, x: 0, len: 2 },
+      { type: 'gap', at: 0.815, len: 38 }, { type: 'gust', at: 0.785, x: 0, len: 26 }, { type: 'gust', at: 0.91, x: 4, len: 28 },
+    ],
+  },
   {
     id: 'fener',
     width: 13, laps: 3,
@@ -87,7 +107,8 @@ export const TRACKS = [
   },
 ];
 
-const RAMP = 30, RAMP_H = 2.4;
+const RAMP = 30, RAMP_H = 2.4, CURL = 95;
+export const TUBE_R = 9, TUBE_W = TUBE_R * TAU;
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -153,6 +174,7 @@ export class Track {
     this.gaps = F.filter((f) => f.type === 'gap');
     this.pads = F.filter((f) => f.type === 'gust' || f.type === 'dock');
     this.zones = F.filter((f) => f.from !== undefined);
+    this.tube = F.find((f) => f.type === 'tube') || null; this.posts = F.filter((f) => f.type === 'post');
   }
   wrap(s) { s %= this.length; return s < 0 ? s + this.length : s; }
   /** s konumundaki çerçeve; out yeniden kullanılabilir. */
@@ -163,6 +185,34 @@ export class Track {
       out.r[q] = lerp(this.R[i][q], this.R[j][q], w); out.u[q] = lerp(this.U[i][q], this.U[j][q], w);
     }
     return out;
+  }
+  /** 0 flat road … 1 closed pipe */
+  curl(s) { const z = this.tube; if (!z) return 0; s = this.wrap(s); return s <= z.s0 || s >= z.s1 ? 0 : smooth((s - z.s0) / CURL) * smooth((z.s1 - s) / CURL); }
+  /** 0 lit … 1 pitch dark */
+  dark(s) { const z = this.tube; if (!z) return 0; s = this.wrap(s); const l = z.s1 - z.s0; return s <= z.s0 || s >= z.s1 ? 0 : smooth((s - z.s0 - l * 0.27) / 45) * smooth((z.s1 - l * 0.13 - s) / 45); }
+  /** half width of the drivable surface */
+  lim(s) { const k = this.curl(s); return k ? lerp(this.hw, TUBE_W / 2, k) : this.hw; }
+  /** sideways offset from the axis once the curl is taken into account */
+  lat(s, x) { const k = this.curl(s) / TUBE_R; return k ? Math.sin(k * x) / k : x; }
+  /** shortest sideways way from b to a; wraps around inside the closed pipe */
+  side(s, a, b) { let d = a - b; if (this.tube && this.curl(s) > 0.999) d -= Math.round(d / TUBE_W) * TUBE_W; return d; }
+  /** frame at (s, x, y) on the road surface, following the curl */
+  at(s, x, y = 0, out) {
+    const f = this.frame(s, out), k = this.curl(s) / TUBE_R, { p, r, u } = f;
+    if (!k) { for (let q = 0; q < 3; q++) p[q] += r[q] * x + u[q] * y; return f; }
+    const c = Math.cos(k * x), n = Math.sin(k * x), X = n / k, Y = (1 - c) / k;
+    for (let q = 0; q < 3; q++) { const a = r[q], b = u[q]; p[q] += a * X + b * Y; r[q] = a * c + b * n; u[q] = b * c - a * n; p[q] += u[q] * y; }
+    return f;
+  }
+  /** the stretch of road under a falling car: { s, x, h: height above it, turn } or null. wide: metres past the edge that still count */
+  below(s, x, y, wide = 0) {
+    const f = this.at(s, x, y), { p, t } = f, s0 = this.wrap(s); let best = -1, bd = this.hw + 4 + wide;
+    for (let i = 0; i < this.n; i++) {
+      const q = this.pos[i], d = Math.hypot(q[0] - p[0], q[2] - p[2]); if (d >= bd || p[1] - q[1] < -5) continue;
+      let ds = Math.abs(i * this.ds - s0); ds = Math.min(ds, this.length - ds); if (ds > 200) { bd = d; best = i; }
+    }
+    if (best < 0) return null; const q = this.pos[best], T = this.T[best], R = this.R[best], v = [p[0] - q[0], 0, p[2] - q[2]], dx = dot(v, R);
+    return Math.abs(dx) > this.hw - 1 + wide ? null : { s: best * this.ds + dot(v, T), x: dx, h: p[1] - q[1] - R[1] * dx, turn: Math.atan2(dot(t, R), dot(t, T)) };
   }
   curv(s) { const f = this.wrap(s) / this.ds, i = Math.floor(f) % this.n; return lerp(this.k[i], this.k[(i + 1) % this.n], f - Math.floor(f)); }
   /** Yol yüzeyinin eksene göre yüksekliği (rampa) ve eğimi; boşlukta null. */

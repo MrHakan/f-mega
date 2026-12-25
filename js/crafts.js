@@ -130,11 +130,16 @@ export function buildCraft(id) {
   };
   function part(geo, mat) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; body.add(m); return m; }
   BUILD[id](part, P);
+  // whirl: six spikes that shoot out of the wheels' plane, and the blur they leave
+  const blades = new THREE.Group(), steel = new THREE.MeshStandardNodeMaterial({ color: '#dfe6ee', roughness: 0.25, metalness: 0.7, side: THREE.DoubleSide, flatShading: true }); steel.emissiveNode = jc.mul(0.35);
+  for (let i = 0; i < 6; i++) { const h = new THREE.Group(), c = new THREE.Mesh(new THREE.ConeGeometry(0.2, 2.5, 4).rotateZ(-Math.PI / 2).translate(2.75, 0, 0), steel); c.scale.z = 1.7; c.castShadow = true; h.rotation.y = i * Math.PI / 3 + Math.PI / 6; h.add(c); blades.add(h); }
+  const bm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }), br = uv().sub(0.5).length().mul(2); bm.colorNode = mix(jc, vec3(1, 1, 1), 0.3).mul(1.5); bm.opacityNode = smoothstep(0.42, 0.95, br).mul(smoothstep(1, 0.96, br)).mul(0.6);
+  blades.add(new THREE.Mesh(new THREE.CircleGeometry(4, 40).rotateX(-Math.PI / 2), bm)); blades.position.y = -0.12; blades.visible = false; g.add(blades);
   const q = uv().sub(0.5).length().mul(2);
   const sh = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, color: '#000', polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), sf = uniform(1); sh.opacityNode = smoothstep(1, 0.25, q).mul(0.55).mul(sf);
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(5, 8).rotateX(-Math.PI / 2), sh); shadow.renderOrder = 3; shadow.matrixAutoUpdate = false;
   g.userData = {
-    body, tips: P.tips, wheels: P.wheelsets, rear: P.rear, shadow, shadowFade: sf,
+    body, blades, tips: P.tips, wheels: P.wheelsets, rear: P.rear, shadow, shadowFade: sf,
     set(th, pw) { thrust.value = th; power.value = pw; for (const f of P.flames) f.scale.set(1 + pw * 0.25, 1 + pw * 0.25, 0.25 + th * 1.1 + pw * 4.4); },
   };
   return g;

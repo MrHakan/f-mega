@@ -1,19 +1,20 @@
 // Pist geometrisi: güverte, korkuluk, şeritler, ayaklar, lambalar, viraj levhaları, start takı.
 import * as THREE from 'three/webgpu';
-import { Fn, vec3, vec4, float, uv, mix, sin, fract, abs, max, step, positionWorld, mx_noise_float, normalWorld, attribute, hash, floor, texture, vec2 } from 'three/tsl';
+import { Fn, vec3, vec4, float, uv, mix, sin, fract, abs, max, step, positionWorld, cameraPosition, length, mx_noise_float, normalWorld, attribute, hash, floor, texture, vec2 } from 'three/tsl';
 import { smoothstep } from './tsl-util.js';
 import { drawFlag, plain } from './flags.js';
 import { U, PALETTES } from './sky.js';
 import { TITLE } from './config.js';
+import { TUBE_R } from './track.js';
 export { extrude };
 
 const V = (a) => new THREE.Vector3(...a);
 export function toWorld(track, s, x, y, out = new THREE.Vector3()) {
-  const f = track.frame(s, toWorld.f); return out.set(f.p[0] + f.r[0] * x + f.u[0] * y, f.p[1] + f.r[1] * x + f.u[1] * y, f.p[2] + f.r[2] * x + f.u[2] * y);
+  const f = track.at(s, x, y, toWorld.f); return out.set(...f.p);
 }
 toWorld.f = { p: [0, 0, 0], t: [0, 0, 0], r: [0, 0, 0], u: [0, 0, 0] };
 export function frameMatrix(track, s, x, y, out = new THREE.Matrix4()) {
-  const f = track.frame(s), p = toWorld(track, s, x, y);
+  const f = track.at(s, x, y), p = V(f.p);
   const u = V(f.u).normalize(), z = V(f.t).negate().normalize(), r = u.clone().cross(z).normalize(); z.crossVectors(r, u);
   return out.makeBasis(r, u, z).setPosition(p);
 }
@@ -22,14 +23,17 @@ export function frameMatrix(track, s, x, y, out = new THREE.Matrix4()) {
 function extrude(track, profile, ranges, { step: st = 2.5, vScale = 1 / 32, ramp = true, close = false } = {}) {
   const pos = [], nor = [], uvs = [], idx = [], P = close ? [...profile, profile[0]] : profile;
   const segs = P.slice(1).map((b, i) => { const a = P[i], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return { a, b, n: [-dy / l, dx / l], u0: 0, u1: 0 }; });
+  const hw = track.hw, tmp = { p: [0, 0, 0], t: [0, 0, 0], r: [0, 0, 0], u: [0, 0, 0] };
   let tot = 0; for (const q of segs) { q.u0 = tot; tot += Math.hypot(q.b[0] - q.a[0], q.b[1] - q.a[1]); q.u1 = tot; }
   for (const [s0, s1] of ranges) {
     const n = Math.max(1, Math.round((s1 - s0) / st)), rows = [];
     for (let i = 0; i <= n; i++) {
       const s = s0 + (s1 - s0) * i / n, f = track.frame(s), sf = ramp ? track.surface(Math.min(s, s1 - 0.01)) : null, lift = sf ? sf.y : 0;
+      const curl = track.curl(s) > 0, lim = curl ? track.lim(s) : hw; // the profile bends with the road where it rolls up into the pipe
       rows.push(pos.length / 3);
       for (const q of segs) for (const [pt, uu] of [[q.a, q.u0], [q.b, q.u1]]) {
         const y = pt[1] + lift;
+        if (curl) { const ax = Math.abs(pt[0]), c = track.at(s, ax <= hw ? pt[0] * lim / hw : Math.sign(pt[0]) * (lim + ax - hw), y, tmp); pos.push(...c.p); for (let k = 0; k < 3; k++) nor.push(c.r[k] * q.n[0] + c.u[k] * q.n[1]); uvs.push(uu / tot, s * vScale); continue; }
         for (let k = 0; k < 3; k++) pos.push(f.p[k] + f.r[k] * pt[0] + f.u[k] * y);
         for (let k = 0; k < 3; k++) nor.push(f.r[k] * q.n[0] + f.u[k] * q.n[1]);
         uvs.push(uu / tot, s * vScale);
@@ -77,7 +81,7 @@ function deckTextures(p) {
 export function buildRoad(track, p) {
   const g = new THREE.Group(), L = track.length, hw = track.hw, wet = p.weather === 'rain';
   const gaps = track.gaps.map((q) => [q.s0, q.s1]), opens = track.zones.filter((z) => z.type === 'open').map((z) => [z.s0, z.s1]);
-  const solid = cut(L, gaps), railed = cut(L, [...gaps, ...opens]), bare = opens.flatMap(([a, b]) => cut(L, gaps).map(([s, e]) => [Math.max(s, a), Math.min(e, b)])).filter(([a, b]) => b - a > 1);
+  const tz = track.tube, solid = cut(L, tz ? [...gaps, [tz.s0, tz.s1]] : gaps), railed = cut(L, tz ? [...gaps, ...opens, [tz.s0 + 84, tz.s1 - 84]] : [...gaps, ...opens]), bare = opens.flatMap(([a, b]) => cut(L, gaps).map(([s, e]) => [Math.max(s, a), Math.min(e, b)])).filter(([a, b]) => b - a > 1);
   const add = (geo, mat, o = {}) => { const m = new THREE.Mesh(geo, mat); Object.assign(m, { receiveShadow: true }, o); g.add(m); return m; };
 
   // güverte
@@ -113,7 +117,8 @@ export function buildRoad(track, p) {
   add(extrude(track, [[-hw, 0.05], [hw, 0.05]], [[1, 7]], { vScale: 1 / 6 }), new THREE.MeshStandardNodeMaterial({ map: chk, roughness: 0.6 }));
 
   const tun = track.zones.find((z) => z.type === 'tunnel'); if (tun) { const tg = tunnel(track, p, tun); g.userData.leaks = tg.userData.leaks; g.add(tg); }
-  g.add(pylons(track, p), lamps(track, p, tun ? cut(L, [...gaps, ...opens, [tun.s0, tun.s1]]) : railed), boards(track, p), gantry(track, p));
+  if (tz) g.add(pipe(track, p));
+  const roofed = tun || tz; g.add(pylons(track, p), lamps(track, p, roofed ? cut(L, [...gaps, ...opens, [roofed.s0, roofed.s1]]) : railed), boards(track, p), gantry(track, p));
   g.traverse((m) => { if (m.isMesh) m.frustumCulled = m.isInstancedMesh ? false : m.frustumCulled; });
   return g;
 }
@@ -136,6 +141,31 @@ const iceMat = () => {
   const n = mx_noise_float(positionWorld.xz.mul(0.35)), cr = smoothstep(0.05, 0.0, abs(mx_noise_float(positionWorld.xz.mul(0.5)).add(n.mul(0.4))));
   m.colorNode = mix(vec3(0.62, 0.85, 1), vec3(1, 1, 1), cr.mul(0.9)); m.opacityNode = smoothstep(-0.5, 0.2, n).mul(0.25).add(0.62).add(cr.mul(0.2)); m.emissiveNode = vec3(0.05, 0.16, 0.24); return m;
 };
+
+/** The closed pipe: every wall is road. Lit at the mouth, then dark except for reflectors and pillars that show up late. */
+function pipe(track, p) {
+  const g = new THREE.Group(), z = track.tube, len = z.s1 - z.s0, hw = track.hw, add = (geo, mat, ink = 0.42) => { const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.userData.ink = ink; g.add(m); return m; };
+  const s = uv().y.mul(32), u = uv().x, da = z.s0 + len * 0.27, db = z.s1 - len * 0.13, dark = smoothstep(da, da + 45, s).mul(smoothstep(db, db - 45, s)), near = smoothstep(125, 12, length(positionWorld.sub(cameraPosition)));
+  const col = (h) => { const c = new THREE.Color(h); return vec3(c.r, c.g, c.b); }, cell = fract(u.mul(20)), row = fract(s.div(9)), id = floor(u.mul(20)).add(floor(s.div(9)).mul(37));
+  const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.46, metalness: 0.25 }), seam = max(step(cell, 0.035), step(row, 0.03)), chev = step(0.5, fract(s.div(6).add(abs(u.sub(0.5)).mul(9))));
+  m.colorNode = mix(mix(mix(col(p.deck), col(p.deck2), hash(id.add(300)).mul(0.9)), col(p.kerb[1]), step(abs(fract(u.mul(4)).sub(0.5)), 0.05).mul(chev)), col(p.seam), seam);
+  const strip = step(abs(fract(u.mul(4).add(0.5)).sub(0.5)), 0.018), run = smoothstep(0.45, 1, fract(s.mul(0.021).sub(U.time.mul(1.5)))).mul(1.6).add(0.55);
+  const eye = step(abs(fract(u.mul(12)).sub(0.5)), 0.045).mul(step(abs(fract(s.div(11)).sub(0.5)), 0.045));
+  m.emissiveNode = vec3(2.6, 0.5, 0.22).mul(strip).mul(run).mul(dark.oneMinus()).add(vec3(2.4, 1.5, 0.5).mul(eye).mul(dark).mul(near));
+  add(extrude(track, Array.from({ length: 57 }, (_, i) => [-hw + 2 * hw * i / 56, 0]), [[z.s0, z.s1]], { ramp: false }), m);
+  add(extrude(track, Array.from({ length: 29 }, (_, i) => [hw - 2 * hw * i / 28, -0.75]), [[z.s0, z.s1]], { ramp: false }), new THREE.MeshStandardNodeMaterial({ color: p.seam, roughness: 0.6, metalness: 0.3, side: THREE.DoubleSide }), 0.85);
+  // rings: they carry the sense of speed once the walls go black
+  const a = z.s0 + 95, n = Math.floor((len - 190) / 22) + 1, dk = new Float32Array(n), M = new THREE.Matrix4(), rg = new THREE.TorusGeometry(TUBE_R - 0.05, 0.16, 6, 44), rm = new THREE.MeshBasicNodeMaterial(), im = new THREE.InstancedMesh(rg, rm, n);
+  for (let i = 0; i < n; i++) { const q = a + i * 22; dk[i] = track.dark(q); im.setMatrixAt(i, frameMatrix(track, q, 0, TUBE_R, M)); } rg.setAttribute('dk', new THREE.InstancedBufferAttribute(dk, 1));
+  rm.colorNode = mix(vec3(2.4, 0.42, 0.2), vec3(0.05, 0.012, 0.016).add(vec3(0.5, 0.12, 0.07).mul(near)), attribute('dk', 'float')); im.userData.ink = 0.4; im.frustumCulled = false; g.add(im);
+  const mouth = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(p.glow).multiplyScalar(2.2) });
+  for (const q of [a - 3, z.s1 - 92]) { const t = new THREE.Mesh(new THREE.TorusGeometry(TUBE_R + 1.1, 0.75, 8, 48), mouth); t.applyMatrix4(frameMatrix(track, q, 0, TUBE_R)); g.add(t); }
+  // pillars
+  const pm = new THREE.MeshStandardNodeMaterial({ roughness: 0.55 }), hz = step(0.5, fract(uv().y.mul(9).add(uv().x.mul(2)))), glowN = smoothstep(210, 60, length(positionWorld.sub(cameraPosition))); pm.colorNode = mix(vec3(0.02, 0.018, 0.03), vec3(1, 0.62, 0.03), hz); pm.emissiveNode = vec3(1.5, 0.75, 0.06).mul(hz).mul(glowN);
+  const cap = new THREE.MeshStandardNodeMaterial({ color: '#1c1820', roughness: 0.5, metalness: 0.5 });
+  for (const f of track.posts) { const o = new THREE.Group(); o.add(new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, TUBE_R * 2, 14), pm)); for (const sg of [-1, 1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(sg > 0 ? 1.9 : 1.05, sg > 0 ? 1.05 : 1.9, 1.3, 14), cap); c.position.y = sg * (TUBE_R - 0.6); o.add(c); } o.applyMatrix4(frameMatrix(track, f.s0, f.x, TUBE_R)); g.add(o); }
+  return g;
+}
 
 const ROOF = 9.2;
 const archProfile = (track, grow = 0, n = 18) => Array.from({ length: n + 1 }, (_, i) => { const a = Math.PI * (1 - i / n), c = Math.cos(a), q = Math.sin(a); return [Math.sign(c) * Math.pow(Math.abs(c), 0.8) * (track.hw + 1.1 + grow), -0.5 + Math.pow(q, 0.8) * (ROOF + 0.5 + grow)]; });
@@ -230,7 +260,7 @@ function lamps(track, p, ranges) {
 
 function boards(track, p) {
   const list = [], L = track.length;
-  for (let s = 0; s < L; s += 17) { const k = track.curv(s); if (Math.abs(k) > 0.0052 && track.surface(s) && !track.zone('open', s)) list.push([s, k > 0 ? -1 : 1]); }
+  for (let s = 0; s < L; s += 17) { const k = track.curv(s); if (Math.abs(k) > 0.0052 && track.surface(s) && !track.zone('open', s) && !track.curl(s)) list.push([s, k > 0 ? -1 : 1]); }
   const tex = canvasTex(256, 128, (c) => { c.fillStyle = '#14181f'; c.fillRect(0, 0, 256, 128); c.fillStyle = '#ffc917'; for (const x of [20, 104, 188]) { c.beginPath(); c.moveTo(x, 14); c.lineTo(x + 26, 14); c.lineTo(x + 56, 64); c.lineTo(x + 26, 114); c.lineTo(x, 114); c.lineTo(x + 30, 64); c.fill(); } });
   const mat = new THREE.MeshStandardNodeMaterial({ map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: p.lamp > 2 ? 1.3 : 0.35, side: THREE.DoubleSide, roughness: 0.6 });
   const right = new THREE.PlaneGeometry(6.4, 2.2), left = right.clone(); { const a = left.attributes.uv; for (let i = 0; i < a.count; i++) a.setX(i, 1 - a.getX(i)); }

@@ -11,6 +11,7 @@ const THEME = {
 };
 const BASS = { a: [0, -1, -2, 0], b: [0, -1, -2, -3], c: [0, 1, -2, -3], d: [0, 0, -1, 0] };
 const SONGS = {
+  kizil: { scale: PHRYG, root: 52, step: 0.09, order: 'ddaaccbb', drums: 1.1, lead: 0.95 },
   menu: { scale: DORIAN, root: 57, step: 0.15, order: 'ddab', drums: 0.35, lead: 0.5 },
   fener: { scale: MIXO, root: 60, step: 0.106, order: 'aabbaacd', drums: 0.9, lead: 1 },
   burun: { scale: DORIAN, root: 57, step: 0.098, order: 'aabbccdd', drums: 1, lead: 1 },
@@ -83,6 +84,13 @@ export class Audio {
       case 'lock': N(1600, 0.35, 1, 'bandpass', 300); this.tone(95, 30, 0.5, 0.8, 'sine'); this.metal(236, 0.13, 0.9); break;
       case 'shove': N(1300, 0.1, 0.4, 'bandpass', 500); this.tone(150, 90, 0.07, 0.25, 'triangle'); break;
       case 'smash': N(900, 0.9, 1, 'lowpass', 120); N(5200, 0.3, 0.6, 'highpass'); this.tone(80, 24, 0.9, 0.9, 'sine'); this.metal(164, 0.15, 1.2); break;
+      case 'whirl': for (let i = 0; i < 7; i++) this.hit(t + i * 0.105, 1500 + i * 160, 0.1, 0.55 - i * 0.03, this.sfx, 'bandpass', 5200); this.metal(620, 0.05, 0.5); this.tone(180, 760, 0.7, 0.13, 'sawtooth'); break;
+      case 'slash': N(5200, 0.35, 0.9, 'highpass'); N(1900, 0.5, 0.8, 'bandpass', 300); this.metal(415, 0.13, 0.8); this.tone(90, 34, 0.4, 0.6, 'sine'); break;
+      case 'parry': N(6800, 0.2, 0.7, 'highpass'); this.metal(880, 0.14, 1.3); this.metal(1174, 0.08, 1); break;
+      case 'plunge': N(500, 1.7, 0.6, 'bandpass', 2600); this.tone(520, 70, 1.6, 0.16, 'triangle'); break;
+      case 'dive': N(700, 1.2, 1, 'lowpass', 70); N(4200, 0.35, 0.7, 'highpass'); this.tone(74, 22, 1.2, 1, 'sine'); this.metal(130, 0.16, 1.3); break;
+      case 'dark': this.tone(220, 27, 1.5, 0.4, 'sine'); N(2600, 0.5, 0.35, 'bandpass', 200); break;
+      case 'heart': this.tone(62, 36, 0.13, 0.55, 'sine'); this.tone(54, 32, 0.17, 0.42, 'sine', 0.19); break;
       case 'pass': N(700, 0.6, 0.7, 'bandpass', 3600); this.tone(420, 190, 0.5, 0.08, 'sawtooth'); break;
       case 'crack': N(6200, 0.09, 0.9, 'highpass'); [0.04, 0.09, 0.17, 0.24].forEach((d) => this.hit(t + d, 3800 + Math.random() * 3000, 0.06, 0.5, this.sfx, 'bandpass')); this.tone(1900, 700, 0.12, 0.08, 'triangle', 0.03); this.tone(70, 30, 0.9, 0.55, 'sine'); break;
       case 'creak': [0, 0.35, 0.8].forEach((d, i) => this.tone(92 - i * 11, 61 - i * 6, 0.7, 0.12, 'sawtooth', d)); N(180, 1.6, 0.5, 'lowpass', 60); break;

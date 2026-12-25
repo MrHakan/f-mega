@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { TITLE } from './config.js';
 import { t as T, setLang, lang, LANGS, NAMES } from './i18n.js';
-import { TRACKS, Track, clamp, lerp } from './track.js';
-import { CRAFTS, LEVELS, Racer, Pilot, Race } from './sim.js';
+import { TRACKS, Track, clamp, lerp, TUBE_W } from './track.js';
+import { CRAFTS, LEVELS, WHIRL, Racer, Pilot, Race } from './sim.js';
 import { Engine, QUALITY } from './engine.js';
 import { PALETTES, setPalette, setMood, makeSky, makeSea, makeEnvScene, U } from './sky.js';
 import { buildRoad, toWorld, frameMatrix, tunnelParts } from './road.js';
@@ -21,11 +21,12 @@ const coarse = matchMedia('(pointer:coarse)').matches;
 const opt = { quality: coarse ? 'balanced' : 'high', music: 0.6, sfx: 0.8, cine: true, chat: true, ink: true, calm: matchMedia('(prefers-reduced-motion:reduce)').matches, ...store.get('opt', {}) };
 if (LANGS[Q.get('lang')]) opt.lang = Q.get('lang'); if (!LANGS[opt.lang]) opt.lang = (navigator.language || 'en').startsWith('ja') ? 'ja' : 'en'; let relabel = () => {};
 if (QUALITY[Q.get('gfx')]) opt.quality = Q.get('gfx');
-const pick = { mode: 'duel', track: 'fener', level: 'kaptan', craft: ['marti', 'vatoz'], ...store.get('pick', {}) };
+const pick = { mode: 'duel', track: 'kizil', level: 'kaptan', craft: ['marti', 'vatoz'], ...store.get('pick', {}) };
 const KMH = 3.6 * 1.5, fmt = (t) => (t == null || !isFinite(t) ? '–' : `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`);
 
 const eng = new Engine($('gl')), audio = new Audio(), input = new Input(), scene = new THREE.Scene();
 let state = 'load', track, pal, stage, sky, sea, sun, envScene, pmrem, parts, storm, rings, race = null, pilots = [], ghost = null, tape = null, clock = 0, paused = false, shakeAll = 0;
+const glim = new THREE.PointLight('#ffb48a', 0, 16, 1.4), beam = new THREE.SpotLight('#fff0cf', 0, 190, 0.42, 0.7, 1), covered = (s) => track.zone('tunnel', s) || track.curl(s) > 0;
 const fill = new THREE.AmbientLight('#ffe8cc', 0.5), cams = [0, 1].map(() => new THREE.PerspectiveCamera(66, 1, 0.35, 9000)), rigs = [{}, {}], slots = [null, null, null];
 audio.setVol({ music: opt.music, sfx: opt.sfx });
 
@@ -39,6 +40,7 @@ function loadTrack(id) {
   const parts_ = tunnelParts(track); sea = makeSea(eng.q.detail, parts_?.holes, track.hw + 1.5); scene.add(sea);
   const weather = makeWeather(pal.weather, eng.q.weather); scene.add(weather); stage = { root, world, weather, leaks: road.userData.leaks || [], rain: null };
   if (id === 'fener') { stage.rain = makeWeather('rain', eng.q.weather); stage.rain.visible = false; scene.add(stage.rain); }
+  beam.visible = glim.visible = !!track.tube; // the lamp only exists on tracks with a dark pipe
   sea.userData.ink = 0.12; for (const o of [root, sea, weather, stage.rain]) if (o) inkify(o, 0.85);
   tens = 0; mood = setMood(id, 0);
   sun.color.set(pal.sun); sun.intensity = pal.sunI; scene.environmentIntensity = pal.env; fill.intensity = pal.fill; eng.r.toneMappingExposure = pal.exposure; scene.fog.color.set(pal.horizon); scene.fog.density = pal.fog;
@@ -47,17 +49,18 @@ function loadTrack(id) {
   eng.r.setClearColor(new THREE.Color(pal.under || '#000').multiplyScalar(0.5), 1); mapBase = null;
 }
 /** Gerilim: önde giden arabanın turuna göre 0 → 0.5 → 1. Hava, deniz, ışık, müzik ve tünel buna uyar. */
-let tens = 0, mood = null, omen = 5, breaches = new Set();
+let tens = 0, mood = null, omen = 5, heart = 0, breaches = new Set();
 function tension(dt) {
   const live = state === 'race' && race, lap = live ? Math.max(...race.racers.map((r) => race.lap(r))) : 1, want = live && race.laps > 1 ? (lap - 1) / (race.laps - 1) : 0, was = tens;
   tens += clamp(want - tens, -dt * 0.9, dt * 0.16); if (Math.abs(tens - was) > 1e-5 || !mood) mood = setMood(track.def.id, tens);
   const q = eng.fx; q.mood.value = opt.calm ? tens * 0.5 : tens; audio.tension(tens); if (race) race.fury = tens;
   const heavy = pal.weather === 'rain'; stage.weather.amount(heavy ? 0.8 + tens * 0.7 : 1 + tens * 0.8); if (stage.rain) { stage.rain.visible = tens > 0.5; stage.rain.amount(clamp((tens - 0.5) * 2, 0, 1)); }
   // uzak şimşek
-  const rate = { fener: Math.max(0, tens - 0.6) * 0.3, burun: 0.16 + tens * 0.25, derin: 0.08 + tens * 0.28, kutup: 0 }[track.def.id]; if (!opt.calm && dt > 0 && Math.random() < dt * rate && !track.zone('tunnel', camS)) { U.flash.value = Math.max(U.flash.value, 0.25 + tens * 0.2); if (live && !paused) setTimeout(() => audio.sfxPlay('rumble'), 500 + Math.random() * 900); }
+  const rate = { kizil: 0.05 + tens * 0.28, fener: Math.max(0, tens - 0.6) * 0.3, burun: 0.16 + tens * 0.25, derin: 0.08 + tens * 0.28, kutup: 0 }[track.def.id]; if (!opt.calm && dt > 0 && Math.random() < dt * rate && !covered(camS)) { U.flash.value = Math.max(U.flash.value, 0.25 + tens * 0.2); if (live && !paused) setTimeout(() => audio.sfxPlay('rumble'), 500 + Math.random() * 900); }
   if (!live || race.t < 0) return;
   for (let i = 0; i < humans(); i++) {
-    const r = race.racers[i], s = track.wrap(r.dist), inT = !!track.zone('tunnel', s), wet = i ? q.wetB : q.wetA, drip = inT ? clamp((tens - 0.45) * 1.8, 0, 1) : heavy ? 0.45 + tens * 0.55 : stage.rain ? clamp((tens - 0.5) * 2, 0, 1) : 0; wet.value += ((opt.calm ? 0 : drip) - wet.value) * Math.min(1, dt * 2);
+    const r = race.racers[i], s = track.wrap(r.dist), inT = !!track.zone('tunnel', s), g = rigs[i], dk = track.dark(s), wet = i ? q.wetB : q.wetA, drip = inT ? clamp((tens - 0.45) * 1.8, 0, 1) : heavy ? 0.45 + tens * 0.55 : stage.rain ? clamp((tens - 0.5) * 2, 0, 1) : 0; wet.value += ((opt.calm ? 0 : drip) - wet.value) * Math.min(1, dt * 2);
+    if (dk > 0.5 && !(g.dk > 0.5) && !r.out) { say(i, T('dark'), 'bad'); audio.sfxPlay('dark'); } g.dk = dk; if (dk > 0.5 && !i && (heart -= dt) < 0) { heart = 0.72 - tens * 0.2; audio.sfxPlay('heart'); }
     if (inT) for (const [k, l] of stage.leaks.entries()) {
       const d = track.wrap(l.s - s), key = k + ':' + race.lap(r) + ':' + i; if (tens < l.thr) continue;
       if (l.wet && d < 80 && Math.random() < dt * 26) { toWorld(track, l.s, l.x, l.y, v1); const f = track.frame(l.s), n = 8 + Math.random() * 6; v2.set(...f.r).multiplyScalar(l.nx * n + (Math.random() - 0.5) * 5).add(v3.set(...f.u).multiplyScalar(l.ny * n)).add(v3.set(...f.t).multiplyScalar((Math.random() - 0.5) * 6)); parts.emit(v1, v2, 0.7, 0.05, [0.7, 1.3, 1.35]); }
@@ -89,7 +92,8 @@ const M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), E = new THREE.Euler(), 
 function placeCraft(c, r, dt) {
   const u = c.g.userData, k = Math.min(1, dt * 9), lean = r.steer * (r.drifting ? 0.09 : 0.05) + r.dashV * 0.006, jit = r.air ? 0 : (Math.random() - 0.5) * 0.018 * Math.min(1, r.v / 60);
   c.roll = lerp(c.roll, r.air ? -r.steer * 0.3 : 0, k * 0.6); c.lean = lerp(c.lean || 0, lean, k); c.squat = lerp(c.squat || 0, r.boosting || r.gustT > 0 ? 0.035 : r.gasOn > 0.3 ? 0.012 : -0.015, k); c.pitch = lerp(c.pitch, r.air ? clamp(r.vy * 0.014, -0.32, 0.28) : 0, k); c.yaw = lerp(c.yaw || 0, r.drifting ? r.steer * 0.3 : 0, k * 0.7);
-  frameMatrix(track, r.dist, r.x, r.y + 0.62, M); E.set(c.pitch, -r.hd * 1.05 - c.yaw + (r.spin > 0 ? Math.sin(clock * 24) * 0.3 : 0), c.roll, 'YXZ'); M.multiply(M2.makeRotationFromEuler(E));
+  const wk = r.whirlT > 0 ? 1 - r.whirlT / WHIRL.time : 0, wo = r.whirlT > 0 ? Math.min(1, wk * 9, (1 - wk) * 6) : 0; u.blades.visible = wo > 0; if (wo) u.blades.scale.set(0.35 + wo * 0.65, 1, 0.35 + wo * 0.65);
+  frameMatrix(track, r.dist, r.x, r.y + 0.62, M); E.set(c.pitch, -r.hd * 1.05 - c.yaw - wk * wk * (3 - 2 * wk) * 12.566 + (r.spin > 0 ? Math.sin(clock * 24) * 0.3 : 0), c.roll, 'YXZ'); M.multiply(M2.makeRotationFromEuler(E));
   if (r.out > 0 && !r.air) { // enkaz: sönen taklalar, duman ve alev
     const q = 2.2 - r.out, e = Math.exp(-q * 1.5), hop = Math.abs(Math.sin(q * 5.2)) * 3.4 * e; frameMatrix(track, r.dist, r.x, r.y + 0.62 + hop, M); E.set(Math.sin(q * 5) * 0.5 * e, q * 7 * e + 0.5, 6.283 * (1 - e) * 2 * 0.985, 'YXZ'); M.multiply(M2.makeRotationFromEuler(E));
     if (dt > 0) { burst(r, 1, 0, 0.8 + hop, 5, 1.5, 1.5, [0.1, 0.1, 0.12], 1); if (Math.random() < 0.7) burst(r, 2, (Math.random() - 0.5) * 2, 0.6 + hop, 10, 0.7, 0.05, HOT, 2); }
@@ -109,16 +113,17 @@ const live = () => state === 'race' || state === 'title';
 
 /* ---------- kameralar ---------- */
 function chase(i, r, dt) {
-  const c = cams[i], g = rigs[i], f = track.frame(r.dist), k = (n) => 1 - Math.exp(-n * dt), sp = r.v / 120;
-  if (g.owner !== r || g.reset) { Object.assign(g, { owner: r, hd: r.hd, x: r.x, y: r.y, fov: 66, back: 8, kick: 0, reset: false, punch: 0, roll: 0, up: new THREE.Vector3(...f.u) }); }
+  const c = cams[i], g = rigs[i], k = (n) => 1 - Math.exp(-n * dt), sp = r.v / 120, plunge = r.over && track.def.dive && r.y < -0.5; let f = track.at(r.dist, r.x);
+  if (g.owner !== r || g.reset) { Object.assign(g, { owner: r, hd: r.hd, x: r.x, y: r.y, fov: 66, back: 8, kick: 0, reset: false, punch: 0, roll: 0, tilt: 0, up: new THREE.Vector3(...f.u) }); }
   g.punch *= Math.exp(-dt * 3.2);
-  g.hd = lerp(g.hd, r.hd * 0.62 + r.steer * 0.05, k(7)); g.x = lerp(g.x, r.x, k(11)); g.y = lerp(g.y, Math.max(r.y, -4), k(r.air ? 10 : 16)); g.kick = Math.max(0, g.kick - dt * 2.6);
+  g.hd = lerp(g.hd, r.hd * 0.62 + r.steer * 0.05, k(7)); if (Math.abs(r.x - g.x) > TUBE_W / 2) g.x += Math.sign(r.x - g.x) * TUBE_W; // the car crossed the ceiling seam
+  g.x = lerp(g.x, r.x, k(11)); g.y = lerp(g.y, plunge ? r.y : Math.max(r.y, -4), k(r.air ? 10 : 16)); g.tilt = lerp(g.tilt || 0, plunge ? 1 : 0, k(plunge ? 4 : 6)); f = track.at(r.dist, g.x); g.kick = Math.max(0, g.kick - dt * 2.6);
   const fast = r.boosting || r.gustT > 0 ? 1 : 0, por = c.aspect < 1 ? (1 / c.aspect - 1) * 14 : 0; g.fov = lerp(g.fov, 57 + sp * 20 + fast * 11 + por, k(fast ? 6 : 3.5)); g.back = lerp(g.back, 7.6 + sp * 0.4 + fast * 0.3, k(3)); g.high = lerp(g.high ?? 2.75, 2.8 - sp * 0.25 - fast * 0.45, k(4)); g.up.lerp(v3.set(...f.u), k(10)).normalize();
   toWorld(track, r.dist, g.x, g.y + 1, v1); const cs = Math.cos(g.hd), sn = Math.sin(g.hd); v2.set(f.t[0] * cs + f.r[0] * sn, f.t[1] * cs + f.r[1] * sn, f.t[2] * cs + f.r[2] * sn);
   // titreşim: motor uğultusu gibi sürekli + darbelerde sönen
   const q = opt.calm ? 0 : g.kick * 0.42 + shakeAll * 0.5 + Math.max(0, sp - 0.62) * 0.09 + fast * 0.07, w = real * 60, jx = (Math.sin(w * 0.93) + Math.sin(w * 1.71 + i)) * 0.5, jy = (Math.sin(w * 1.13 + 2) + Math.sin(w * 2.07)) * 0.5;
-  c.position.copy(v1).addScaledVector(v2, -g.back).addScaledVector(g.up, g.high).addScaledVector(g.up, jy * q * 0.55); c.position.x += jx * q * 0.5; c.position.z += jy * q * 0.3;
-  c.up.copy(g.up); v3.copy(v1).addScaledVector(v2, 18).addScaledVector(g.up, 0.4); c.lookAt(v3); c.rotateZ(-r.steer * 0.05 * Math.min(1, sp * 1.4) + jx * q * 0.035); c.fov = clamp(g.fov + g.punch, 40, 125);
+  c.position.copy(v1).addScaledVector(v2, -g.back - g.tilt * 2).addScaledVector(g.up, g.high + g.tilt * 6).addScaledVector(g.up, jy * q * 0.55); c.position.x += jx * q * 0.5; c.position.z += jy * q * 0.3;
+  c.up.copy(g.up); v3.copy(v1).addScaledVector(v2, 18).addScaledVector(g.up, 0.4 - g.tilt * 13); c.lookAt(v3); c.rotateZ(-r.steer * 0.05 * Math.min(1, sp * 1.4) + jx * q * 0.035); c.fov = clamp(g.fov + g.punch, 40, 125);
   (g.vel ||= new THREE.Vector3()).copy(v2).multiplyScalar(r.v);
   const b = i ? eng.fx.blurB : eng.fx.blurA; b.value = opt.calm ? 0 : lerp(b.value, clamp(sp - 0.55, 0, 1) * 0.08 + fast * 0.12, k(5));
   const ln = i ? eng.fx.lineB : eng.fx.lineA; ln.value = opt.calm ? 0 : lerp(ln.value, clamp((sp - 0.86) * 0.9, 0, 0.3) + fast * 0.75, k(fast ? 9 : 4));
@@ -144,7 +149,7 @@ const PLANS = {
   lock(c, r, p) { const o = p.o, m = (r.x + o.x) / 2, s = (r.dist + r.dist + race.gap(o, r)) / 2; shoot(c, s - 8.6 + Math.min(1.6, p.t), m * 0.9 + p.side * 1.3, 1.35, s + 7, m, 0.9, 62 + p.t * 5); },
   // atlayış: uçurumun yanından
   side(c, r, p) { p.at ??= { s: p.gap.s1 + 4, x: p.side * (track.hw + 8), y: -0.6 }; const s0 = r.dist + track.wrap(p.at.s - track.wrap(r.dist) + track.length / 2) - track.length / 2; shoot(c, s0, p.at.x, p.at.y, r.dist + 1, r.x, r.y + 0.9, 44); zoom(c, 9.5, 14, 62); },
-  orbit(c, r, p) { const a = 0.6 + p.t * 1.1; shoot(c, r.dist + Math.cos(a) * 8.5, clamp(r.x + Math.sin(a) * 8.5, -track.hw - 6, track.hw + 6), 2.2 + p.t, r.dist, r.x, 0.8, 48); },
+  orbit(c, r, p) { const a = 0.6 + p.t * 1.1; shoot(c, r.dist + Math.cos(a) * 8.5, track.curl(r.dist) ? r.x + Math.sin(a) * 6 : clamp(r.x + Math.sin(a) * 8.5, -track.hw - 6, track.hw + 6), 2.2 + p.t, r.dist, r.x, 0.8, 48); },
   line(c, r, p) { p.at ??= r.dist + 58; shoot(c, p.at, p.side * (track.hw - 2.2), 1.1, r.dist, r.x, 0.9, 40); zoom(c, 10, 13, 60); },
   // start: ön tekerlek, rakip, vinçten arkaya iniş
   introA(c, r, p) { shoot(c, r.dist + 5 - p.t * 0.9, r.x - 3 + p.t * 0.5, 0.5, r.dist + 0.6, r.x, 0.75, 40); },
@@ -178,7 +183,7 @@ const SHOTS = [
 ];
 let shot = { i: 0, t: 0 };
 function cinema(dt, r) {
-  const c = cams[0]; c.clearViewOffset(); shot.t += dt; if (shot.t > 5.5) shot = { i: (shot.i + 1) % SHOTS.length, t: 0 }; if (shot.i % 2 && (track.zone('tunnel', r.dist) || track.zone('tunnel', r.dist + 170))) shot = { i: shot.i - 1, t: 0 };
+  const c = cams[0]; c.clearViewOffset(); shot.t += dt; if (shot.t > 5.5) shot = { i: (shot.i + 1) % SHOTS.length, t: 0 }; if (shot.i % 2 && (covered(r.dist) || covered(r.dist + 170))) shot = { i: shot.i - 1, t: 0 };
   SHOTS[shot.i](c, r, shot.t, shot); c.up.set(0, 1, 0); toWorld(track, r.dist, r.x, r.y + 1, v1); c.lookAt(v1); if (c.aspect < 1) c.fov *= 1.3;
   const f = track.frame(r.dist); (rigs[0].vel ||= new THREE.Vector3()).set(...f.t).multiplyScalar(shot.i === 1 ? 0 : r.v); eng.fx.blurA.value = 0; eng.fx.fadeA.value = 0;
 }
@@ -186,7 +191,7 @@ function cinema(dt, r) {
 /* ---------- efekt ve ses olayları ---------- */
 const HOT = [4.2, 2.4, 0.8], MIST = [0.75, 0.82, 0.88];
 function burst(r, n, x, y, spd, life, size, col, spread = 1) {
-  const f = track.frame(r.dist); toWorld(track, r.dist, r.x + x, r.y + y, v1);
+  const f = track.at(r.dist, r.x + x); toWorld(track, r.dist, r.x + x, r.y + y, v1);
   for (let i = 0; i < n; i++) { const a = (Math.random() - 0.5) * spread, b = Math.random() * spread, s = spd * (0.4 + Math.random()); v2.set(...f.t).multiplyScalar(r.v * (0.35 + Math.random() * 0.4)).add(v3.set(...f.u).multiplyScalar(b * s)).add(v3.set(...f.r).multiplyScalar(a * s - Math.sign(x) * s * 0.4)); parts.emit(v1, v2, life * (0.5 + Math.random()), size * (0.6 + Math.random() * 0.8), col); }
 }
 let sfxAt = [-9, -9];
@@ -206,6 +211,13 @@ function events(r, i, human) {
     case 'grind': burst(r, 5, e.side * 1.7, 0.35, 17, 0.55, 0.04, HOT, 1.8); burst(r, 1, e.side * 1.7, 0.2, 6, 0.6, 0.7, [0.6, 0.62, 0.66], 1); break;
     case 'clashEnd': if (e.won !== null) say2(e.won ? 'win' : 'lose', e.won ? 'win' : 'lose', 2, 4); if (human) say(i, T(e.won === null ? 'even' : e.won ? 'broke' : 'shoved'), e.won === false ? 'bad' : 'warn'); P(e.won === null ? 'bump' : 'smash', 20); kick(1.3); if (human) { impact(i, e.won !== null, 0.95); if (e.won !== null) wham(i, 'smash', e.side * 14, 4, e.won ? '' : '#ff5a3c'); g.punch = e.won ? 10 : 4; g.reset = false; slowmo(0.34, 0.42); } ring(r, 0.8, e.won ? 7 : 4, 0.5, e.won ? '#ffd76a' : '#ff7a4a'); burst(r, 60, e.side * 1.7, 0.6, 26, 0.9, 0.055, HOT, 2.8); break;
     case 'zap': say2('lose', 'lose', 1.8, 2); if (human) { impact(i, 1, 0.8); wham(i, 'zap', 0, 6, '#7ff3ff'); } P('wreck'); kick(1.4); if (human) say(i, T('zap'), 'bad'); burst(r, 60, 0, 0.8, 30, 0.8, 0.05, [1.4, 2.6, 5], 3); break;
+    case 'whirl': P('whirl'); if (!human && Math.abs(race.gap(r, race.racers[0])) < 30) audio.sfxPlay('whirl'); kick(0.5); ring(r, 0.4, 4.5, 0.4, '#ffffff'); break;
+    case 'slash': say2('win', 'win', 1.8, 3); P('slash'); if (human) { impact(i, 1, 0.9); wham(i, 'slash', e.side * 14, 4); slowmo(0.3, 0.45); g.punch = 7; } kick(0.9); burst(r, 60, e.side * 2.4, 0.5, 28, 0.8, 0.055, HOT, 2.8); break;
+    case 'slashed': say2('lose', 'lose', 1.8, 3); P('slash'); if (human) { impact(i, 1, 0.8); wham(i, 'slash', e.side * 14, 4, '#ff5a3c'); } kick(1.3); break;
+    case 'parry': P('parry'); if (human) { impact(i, 1, 1); wham(i, 'parry', 0, 8, '#7ff3ff'); say(i, T('parry'), 'warn'); slowmo(0.26, 0.5); g.punch = 6; } kick(1.1); ring(r, 0.6, 5, 0.4, '#8fe9ff'); burst(r, 50, e.side * 2.4, 0.6, 30, 0.7, 0.05, [1.6, 2.6, 4], 3); break;
+    case 'post': say2('lose', 'lose', 1.6, 2); P('smash'); if (human) { impact(i, 1, 0.8); wham(i, 'post', e.side * 16, 4, '#ff5a3c'); } kick(1.4); burst(r, 55, e.side * 1.6, 0.8, 26, 0.9, 0.055, HOT, 2.8); break;
+    case 'over': if (track.def.dive) { P('plunge'); if (human) { slowmo(0.55, 0.45); g.punch = 8; } } break;
+    case 'dive': P('dive'); if (g.up) { Object.assign(g, { x: r.x, y: 0, hd: r.hd }); g.up.set(...track.at(r.dist, r.x).u); } if (human) { impact(i, 1, 1); wham(i, 'dive', 0, 14); if (!r.out) say(i, T('dive'), 'warn'); shakeAll = 1; slowmo(0.4, 0.4); } else if (!i || humans() === 1) say2('win', 'pass', 1.8, 2); kick(1.4); slots[i]?.trails.forEach((t) => t.reset()); ring(r, 0.3, 9, 0.6, '#ffb35c'); burst(r, 80, 0, 0.2, 32, 1, 0.06, HOT, 3); burst(r, 34, 0, 0.1, 20, 1.2, 1.5, [0.4, 0.3, 0.3], 3); break;
     case 'dash': P('dash'); burst(r, 10, -e.dir * 1.6, 0.4, 16, 0.4, 0.6, MIST, 1.2); break;
     case 'bump': P('bump', e.hit); kick(Math.min(1, 0.2 + e.hit * 0.025)); burst(r, Math.min(46, 8 + e.hit), e.side * 1.7, 0.8, 22, 0.6, 0.045, HOT, 2.2); break;
     case 'rail': P('rail', e.hit); if (human && e.hit > 15) { impact(i, 0, 0.35); wham(i, 'rail', e.side * 20, 2); } kick(Math.min(1.1, 0.2 + e.hit * 0.03)); burst(r, Math.min(50, 10 + e.hit * 1.4), e.side * 1.9, 0.7, 20, 0.7, 0.045, HOT, 2); break;
@@ -245,7 +257,7 @@ function drawHud() {
     put(h, 'time', fmt(Math.max(0, r.finish ?? race.t))); put(h, 'kmh', String(Math.round(r.v * KMH)));
     let g = ''; if (o && race.t > 0) { const d = r.dist - o.dist, s = d / Math.max(30, (d > 0 ? o : r).v); g = `${s >= 0 ? '+' : '−'}${Math.min(99, Math.abs(s)).toFixed(1)}`; } else if (ghost && race.t > 0) { const d = r.dist - ghost.now[0], s = d / Math.max(30, r.v); g = `${s >= 0 ? '+' : '−'}${Math.min(99, Math.abs(s)).toFixed(1)}`; }
     put(h, 'gap', g); put(h, 'gc', g[0] === '+' ? 'gap up' : 'gap dn', (v) => (h.gap.className = v));
-    put(h, 'w', Math.round(r.wind), (v) => { h.wind.firstChild.style.transform = `scaleX(${v / 100})`; h.wind.classList.toggle('full', v > 60); }); put(h, 'hl', Math.round(r.hull), (v) => { h.hull.firstChild.style.transform = `scaleX(${v / 100})`; h.hull.classList.toggle('low', v < 35); });
+    put(h, 'w', Math.round(r.wind), (v) => { h.wind.firstChild.style.transform = `scaleX(${v / 100})`; h.wind.classList.toggle('full', v > 60); h.wind.classList.toggle('arm', v >= WHIRL.cost); }); put(h, 'hl', Math.round(r.hull), (v) => { h.hull.firstChild.style.transform = `scaleX(${v / 100})`; h.hull.classList.toggle('low', v < 35); });
   });
   drawMap();
 }
@@ -295,14 +307,14 @@ function tick(dt) {
   const live = state === 'race', n = Math.max(1, Math.ceil(dt * 120)), h = dt / n, two = pick.mode === 'two';
   const ins = race.racers.map((r, i) => { if (!live || pilots[i]) return null; const q = input.read(i, two); if (input.touch.on && i === 0 && race.t >= 0) q.gas = 1; return q; });
   if (live && pilots[1]) { const me = race.racers[0], ai = race.racers[1], lv = pilots[1].lv, d = me.dist - ai.dist; ai.pace = lv.pace * (1 + clamp(d / 420, -0.07, 0.06)); }
-  for (let q = 0; q < n; q++) { race.step(h, race.racers.map((r, i) => (ins[i] ? (q ? { ...ins[i], dash: 0 } : ins[i]) : race.t > -0.25 || !live ? pilots[i]?.think(h, r, race) : null))); }
+  for (let q = 0; q < n; q++) { race.step(h, race.racers.map((r, i) => (ins[i] ? (q ? { ...ins[i], dash: 0, whirl: 0 } : ins[i]) : race.t > -0.25 || !live ? pilots[i]?.think(h, r, race) : null))); }
   race.racers.forEach((r, i) => events(r, i, live && !pilots[i]));
   for (const e of race.events) if (e.type === 'strike') { toWorld(track, e.z.s, e.z.x, 0, v1); storm.strike(v1); U.flash.value = opt.calm ? 0.08 : 0.55; if (live) audio.sfxPlay('thunder'); shakeAll = 0.6; for (let i = 0; i < 40; i++) parts.emit(v1, v2.set((Math.random() - 0.5) * 40, Math.random() * 26, (Math.random() - 0.5) * 40), 0.8, 0.05, [1.4, 2.6, 5]); } race.events.length = 0;
   if (!live) return;
   overtake(); if (race.t < 0 && opt.cine) for (let i = 0; i < humans(); i++) { const o = race.racers[1 - i]; if (race.t > -2.05 && plans[i]?.name === 'introB') cut(i, 'introC', 0.95); else if (race.t > -3 && race.t < -2.05 && plans[i]?.name !== 'introB') { cut(i, 'introB', 1.2, { o }); if (humans() === 1 && o) talk(1, 'calm', 'start', 2); } }
   if (race.t < 0.9) { const c = race.t >= 0 ? 3 : Math.floor(race.t + 4) - 1; if (c !== count) { count = c; const fl = $('start').querySelectorAll('canvas'); fl.forEach((f, i) => f.classList.toggle('on', i <= Math.min(2, c))); if (c >= 0 && c < 3) audio.sfxPlay('count'); if (c === 3) audio.sfxPlay('go'); } $('start').querySelector('b').style.left = clamp((race.t + 3) / 3.1, 0, 1) * 100 + '%'; } else body.classList.remove('count');
   if (tape && race.racers[0].finish === null && race.t >= 0 && race.t * 15 >= tape.length) { const r = race.racers[0]; tape.push([+r.dist.toFixed(1), +r.x.toFixed(2), +r.y.toFixed(2), +r.hd.toFixed(3)]); }
-  if (ghost) { const f = Math.max(0, race.t) * 15, a = ghost.tape[Math.min(ghost.tape.length - 1, Math.floor(f))], b = ghost.tape[Math.min(ghost.tape.length - 1, Math.floor(f) + 1)], w = f % 1; ghost.now = a.map((x, i) => lerp(x, b[i], w)); }
+  if (ghost) { const f = Math.max(0, race.t) * 15, a = ghost.tape[Math.min(ghost.tape.length - 1, Math.floor(f))], b = ghost.tape[Math.min(ghost.tape.length - 1, Math.floor(f) + 1)], w = f % 1; ghost.now = a.map((x, i) => lerp(x, i === 1 ? x + track.side(a[0], b[1], x) : b[i], w)); }
   const done = race.racers.slice(0, humans()).every((r) => r.finish !== null) || (two && race.racers.some((r) => r.finish !== null && race.t - r.finish > 25));
   if (done && !pickResult) { pickResult = true; endT = 2.1; } if (pickResult && endT > 0) { endT -= dt; if (endT <= 0) finish(); }
 }
@@ -365,7 +377,7 @@ function step(dt) {
 }
 function draw(dt) {
   U.flash.value *= Math.exp(-dt * 5.5); shakeAll = Math.max(0, shakeAll - dt * 1.6); stage.world.update(clock);
-  const live = state === 'race'; let views = [cams[0]];
+  const live = state === 'race'; views = [cams[0]];
   if (state === 'setup') { slots.forEach((c, i) => { if (c?.park && c.on && i < 2) { c.park.gasOn = 0.12; placeCraft(c, c.park, dt); } }); garage(dt); }
   else if (race) {
     race.racers.forEach((r, i) => { placeCraft(slots[i], r, paused ? 0 : sdt); if (r.boosting && !r.air && !paused && Math.random() < 0.6) burst(r, 1, (Math.random() - 0.5) * 1.4, 0.12, 9, 0.5, 0.035, HOT, 1); });
@@ -386,16 +398,19 @@ const cA = new THREE.Color();
 function dive(cam) {
   const on = !!pal.under, k = on ? clamp((-cam.position.y - 2) / 12, 0, 1) : 0, inside = on && track.zone('tunnel', camS);
   U.under.value = k > 0.02 ? 1 : 0; sky.visible = k < 0.98; if (on) cA.set(pal.under).multiplyScalar(0.5);
-  scene.fog.color.copy(mood.horizon); if (on) scene.fog.color.lerp(cA, k); scene.fog.density = lerp(mood.fog, 0.0085 + tens * 0.0025, k); scene.environmentIntensity = lerp(mood.env, 0.6 - tens * 0.25, k); sun.intensity = (mood.sunI + U.flash.value * 3) * (1 - k); fill.intensity = lerp(mood.fill, 1.9 - tens * 0.95, k); stage.weather.visible = !inside; audio.under(k);
+  scene.fog.color.copy(mood.horizon); if (on) scene.fog.color.lerp(cA, k); scene.fog.density = lerp(mood.fog, 0.0085 + tens * 0.0025, k); scene.environmentIntensity = lerp(mood.env, 0.6 - tens * 0.25, k); sun.intensity = (mood.sunI + U.flash.value * 3) * (1 - k); fill.intensity = lerp(mood.fill, 1.9 - tens * 0.95, k); stage.weather.visible = !inside && track.curl(camS) < 0.9; audio.under(Math.max(k, track.dark(camS) * 0.75));
+  if (!track.tube) return; const c = track.curl(camS), d = track.dark(camS), r = race?.racers[views.indexOf(cam)] || race?.racers[0]; // inside the pipe the day goes out; only the headlights are left
+  sun.intensity *= 1 - c; scene.environmentIntensity *= (1 - c * 0.45) * (1 - d * 0.97); fill.intensity *= (1 + c * 0.5) * (1 - d * 0.96); scene.fog.color.lerp(cA.set('#080106'), c); scene.fog.density = lerp(scene.fog.density, 0.0035, c); beam.intensity = d * 260; glim.intensity = d * 34;
+  if (r) { toWorld(track, r.dist + 2, r.x, 1.3, beam.position); toWorld(track, r.dist + 42, r.x + Math.sin(r.hd) * 40, 1, beam.target.position); beam.updateMatrixWorld(); beam.target.updateMatrixWorld(); toWorld(track, r.dist - 3.5, r.x, r.y + 3.6, glim.position); glim.updateMatrixWorld(); }
 }
-let camS = 0;
+let camS = 0, views = [];
 
 async function boot() {
   wire(); if (!('gpu' in navigator) && !document.createElement('canvas').getContext('webgl2')) { $('loadMsg').textContent = T('unsupported'); return; }
   await eng.init(opt.quality, { webgl: Q.has('webgl') }); relabel();
   sky = makeSky(); envScene = makeEnvScene(); pmrem = new THREE.PMREMGenerator(eng.r); scene.fog = new THREE.FogExp2('#fff', 0.0005);
   sun = new THREE.DirectionalLight('#fff', 2); if (eng.q.shadow) { sun.castShadow = true; sun.shadow.mapSize.setScalar(eng.q.shadow); const c = sun.shadow.camera; c.left = c.bottom = -34; c.right = c.top = 34; c.near = 1; c.far = 190; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; }
-  parts = new Particles(eng.q.bloom ? 1400 : 700); storm = new Storm(); rings = new Rings(); sky.userData.ink = 0; for (const o of [sky, parts.mesh, storm.group, rings.group]) inkify(o); eng.fx.ink.value = opt.ink ? 1 : 0; scene.add(rings.group, fill, sky, sun, sun.target, parts.mesh, storm.group);
+  parts = new Particles(eng.q.bloom ? 1400 : 700); storm = new Storm(); rings = new Rings(); sky.userData.ink = 0; for (const o of [sky, parts.mesh, storm.group, rings.group]) inkify(o); eng.fx.ink.value = opt.ink ? 1 : 0; scene.add(rings.group, fill, sky, sun, sun.target, beam, beam.target, glim, parts.mesh, storm.group);
   loadTrack(TRACKS.some((t) => t.id === pick.track) ? pick.track : 'fener'); eng.resize(); title(); $('load').hidden = true;
   if (Q.has('test')) { window.__g = { eng, scene, cams, go, pick, startRace, setup, title, step, draw, input, get race() { return race; }, get state() { return state; }, set pilots(p) { pilots = p; }, get pilots() { return pilots; }, Pilot, LEVELS, get track() { return track; }, loadTrack, U, audio, rigs, plans, wham, impact, slowmo, cut, opt, get ts() { return ts; }, talk, get tens() { return tens; }, get stage() { return stage; }, set tens(v) { tens = v; mood = setMood(track.def.id, v); } }; }
   else { last = performance.now(); eng.r.setAnimationLoop(frame); }

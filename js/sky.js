@@ -5,6 +5,11 @@ import { smoothstep } from './tsl-util.js';
 
 const C = (h) => new THREE.Color(h);
 export const PALETTES = {
+  kizil: {
+    zenith: '#22051a', mid: '#b3122c', horizon: '#ff8a34', sun: '#ffe6b8', sunDir: [0.42, 0.26, -0.72], deep: '#17040f', shallow: '#8a1530',
+    wave: 0.9, cloud: 0.62, cloudCol: '#4a0d26', aurora: 0, stars: 0.35, fog: 0.0006, fill: 0.85, sunI: 3.4, env: 0.8, exposure: 1,
+    deck: '#4a4858', deck2: '#3d3b4b', seam: '#1a1420', mark: '#fff6e2', kerb: ['#fbf8ef', '#d0142f'], glow: '#ff6a3c', glowI: 1.7, rough: 0.5, rock: '#5c2338', cap: '#a33a2c', weather: 'mote', lamp: 2.6,
+  },
   fener: {
     zenith: '#0f8f9e', mid: '#4fd0bd', horizon: '#ffd23f', sun: '#fff0cf', sunDir: [-0.62, 0.42, -0.66], deep: '#2b1f7a', shallow: '#3f6be0',
     wave: 0.55, cloud: 0.42, cloudCol: '#fff6d8', aurora: 0, stars: 0, fog: 0.00052, fill: 0.55, sunI: 4.6, env: 0.6, exposure: 0.92,
@@ -29,6 +34,7 @@ export const PALETTES = {
 
 /** Son turda ulaşılan hava: aradaki her şey bunlara doğru kayar */
 const STORM = {
+  kizil: { zenith: '#0c0210', mid: '#6a0a24', horizon: '#ff4a20', deep: '#0c0208', shallow: '#5a0e2a', cloudCol: '#2a0618', wave: 1.9, cloud: 0.95, fog: 0.00095, sunI: 1.9, env: 0.7, fill: 0.85 },
   fener: { zenith: '#4a1550', mid: '#d1472e', horizon: '#ffb020', deep: '#1a1050', shallow: '#4a3fb0', cloudCol: '#7a2a4a', wave: 1.7, cloud: 0.86, fog: 0.00095, sunI: 3, env: 0.55, fill: 0.55 },
   burun: { zenith: '#061a2e', mid: '#0f5a52', horizon: '#b8c93a', cloudCol: '#123c44', deep: '#0c0630', shallow: '#4a2a9a', wave: 3.2, cloud: 1, fog: 0.0012, sunI: 0.9, env: 0.85, fill: 1.45 },
   kutup: { zenith: '#12033a', mid: '#6a1a9a', horizon: '#ff6a5a', cloudCol: '#a02a7a', wave: 1.7, cloud: 0.4, fog: 0.00115, aurora: 1.75, sunI: 1.3, env: 1, fill: 0.7 },

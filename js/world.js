@@ -1,6 +1,6 @@
 // Çevre: adalar, deniz feneri, rüzgâr türbinleri, buzdağları, yelkenliler, martılar.
 import * as THREE from 'three/webgpu';
-import { Fn, vec3, vec4, float, mix, sin, cos, abs, positionLocal, positionWorld, normalWorld, normalView, mx_noise_float, uv, length, attribute, instanceIndex, step, fract } from 'three/tsl';
+import { Fn, vec3, vec4, float, mix, sin, cos, abs, positionLocal, positionWorld, normalWorld, normalView, mx_noise_float, uv, length, attribute, instanceIndex, step, fract, hash } from 'three/tsl';
 import { smoothstep } from './tsl-util.js';
 import { U, waveHeight } from './sky.js';
 import { rng, frameMatrix } from './road.js';
@@ -46,6 +46,16 @@ function abyss(track, g, anim, r) {
   }
 }
 
+/** Red Drop: black towers standing in the sea, windows lit, beacons on top */
+function skyline(g, spot, r, foams) {
+  const list = []; for (let i = 0; i < 120; i++) { const w = 9 + r() * 15, q = spot(w, 9, 480); if (q) list.push([q[0], q[1], w, 40 + r() * r() * 190 + Math.min(70, q[2] * 0.25)]); }
+  const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.7 }), box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), im = new THREE.InstancedMesh(box, m, list.length), top = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicNodeMaterial({ color: new THREE.Color('#ff3b22').multiplyScalar(3) }), list.length), d = new THREE.Object3D();
+  const p = positionWorld, side = abs(normalWorld.y).lessThan(0.5), a = mix(p.x, p.z, step(0.5, abs(normalWorld.x))), cx = a.div(3.4), cy = p.y.div(4.6), id = cx.floor().mul(17).add(cy.floor().mul(131)).add(9000), lit = step(0.66, hash(id)), win = step(abs(fract(cx).sub(0.5)), 0.3).mul(step(abs(fract(cy).sub(0.5)), 0.26));
+  m.colorNode = mix(vec3(0.035, 0.012, 0.03), vec3(0.09, 0.03, 0.055), step(0.9, fract(cy))); m.emissiveNode = side.select(mix(vec3(1.5, 0.62, 0.16), vec3(1.3, 0.12, 0.16), step(0.75, hash(id.add(77)))).mul(lit).mul(win), vec3(0));
+  list.forEach(([x, z, w, h], i) => { d.rotation.set(0, 0, 0); d.position.set(x, -4, z); d.scale.set(w * 1.2, h, w * (0.8 + r() * 0.5)); d.updateMatrix(); im.setMatrixAt(i, d.matrix); d.position.y = h - 3; d.scale.set(1.2, 2.4, 1.2); d.updateMatrix(); top.setMatrixAt(i, d.matrix); foams.push([x, z, w * 1.3]); });
+  im.frustumCulled = top.frustumCulled = false; im.userData.ink = 0.6; g.add(im, top);
+}
+
 export function buildWorld(track, p, id, quality) {
   const g = new THREE.Group(), r = rng(id.length * 7919 + id.charCodeAt(0) * 31), anim = [];
   const xs = track.pos.map((q) => q[0]), zs = track.pos.map((q) => q[2]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
@@ -64,7 +74,7 @@ export function buildWorld(track, p, id, quality) {
   const foam = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   foam.colorNode = U.horizon.mul(0.35).add(0.55);
   foam.opacityNode = Fn(() => { const q = length(uv().sub(0.5)).mul(2), n = mx_noise_float(vec3(positionWorld.xz.mul(0.16), U.time.mul(0.4))); return smoothstep(1, 0.55, q.add(n.mul(0.35))).mul(smoothstep(-0.35, 0.25, n.add(sin(q.mul(22).sub(U.time.mul(1.6))).mul(0.3)))).mul(0.75); })();
-  const kinds = ice ? ['ice', 'ice', 'ice'] : id === 'burun' ? ['stack', 'stack', 'isle'] : ['isle', 'stack', 'isle'];
+  const kinds = ice ? ['ice', 'ice', 'ice'] : id === 'kizil' ? ['stack'] : id === 'burun' ? ['stack', 'stack', 'isle'] : ['isle', 'stack', 'isle'];
   const d = new THREE.Object3D(), foams = [];
   kinds.forEach((k, ki) => {
     const list = []; for (let i = 0; i < 26; i++) { const big = r(), rad = 8 + big * big * 46, q = spot(rad, 6, 420); if (q) list.push([...q, rad]); }
@@ -73,7 +83,7 @@ export function buildWorld(track, p, id, quality) {
     im.castShadow = im.receiveShadow = false; im.frustumCulled = false; g.add(im);
   });
   // yolun içinden geçtiği doğal kemerler
-  const arches = { fener: [0.3, 0.6], burun: [0.045, 0.79], kutup: [0.25, 0.46, 0.83], derin: [0.72] }[id];
+  const arches = { kizil: [], fener: [0.3, 0.6], burun: [0.045, 0.79], kutup: [0.25, 0.46, 0.83], derin: [0.72] }[id];
   arches.forEach((at, ai) => {
     const R = track.hw + 13, t = new THREE.TorusGeometry(R, 7.5, 14, 40, Math.PI * 1.36).rotateZ(-Math.PI * 0.18).toNonIndexed(), q = t.attributes.position, v = new THREE.Vector3();
     for (let i = 0; i < q.count; i++) { v.fromBufferAttribute(q, i); const n = 1 + 0.1 * Math.sin(v.x * 0.55 + ai) * Math.cos(v.y * 0.42) + 0.06 * Math.sin(v.z * 0.9 + v.y * 0.7); const m = Math.hypot(v.x, v.y), out = Math.max(0, m - R); q.setXYZ(i, v.x * (1 + out / m * 0.35 * n), v.y * (1 + out / m * 0.5 * n), v.z * n * (1.15 + 0.35 * Math.max(0, -v.y / R))); }
@@ -87,7 +97,8 @@ export function buildWorld(track, p, id, quality) {
   const mesh = (geo, m, x, y, z, par) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); par.add(q); return q; };
   const island = (rad) => { const q = spot(rad, 14, 90) || spot(rad, 14, 400); if (!q) return null; const o = new THREE.Group(); o.position.set(q[0], 0, q[1]); const b = mesh(rockGeo(rad * 13, ice ? 'ice' : 'isle'), mat, 0, -1, 0, o); b.scale.set(rad, rad * 0.32, rad); g.add(o); return o; };
 
-  if (id !== 'kutup') { // deniz feneri
+  if (id === 'kizil') skyline(g, spot, r, foams);
+  if (id !== 'kutup' && id !== 'kizil') { // deniz feneri
     const o = island(30); if (o) {
       const H = 46, stripes = M('#fff'); stripes.colorNode = mix(vec3(0.95, 0.92, 0.85), vec3(0.02, 0.09, 0.4), step(0.5, fract(uv().y.mul(3)))); mesh(new THREE.CylinderGeometry(3.4, 5.6, H, 20), stripes, 0, 5 + H / 2, 0, o);
       mesh(new THREE.CylinderGeometry(4.8, 4.4, 1, 20), M('#1c2530'), 0, H + 5, 0, o); mesh(new THREE.CylinderGeometry(2.4, 2.4, 4.4, 12), new THREE.MeshBasicNodeMaterial({ color: new THREE.Color('#ffdf9a').multiplyScalar(p.lamp * 2) }), 0, H + 7.6, 0, o); mesh(new THREE.ConeGeometry(3.8, 3.6, 16), M('#d7263d'), 0, H + 11.6, 0, o);
@@ -100,7 +111,7 @@ export function buildWorld(track, p, id, quality) {
     const white = M('#d9e0de', { roughness: 0.5 }), blade = new THREE.CylinderGeometry(0.25, 1.5, 34, 6).scale(1, 1, 0.25).translate(0, 18, 0), red = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color('#ff3b2a').multiplyScalar(5) });
     for (let i = 0; i < 13; i++) { const q = spot(16, 24, 200); if (!q) continue; const o = new THREE.Group(); o.position.set(q[0], 0, q[1]); mesh(new THREE.CylinderGeometry(1.1, 2.4, 76, 12), white, 0, 36, 0, o); mesh(new THREE.BoxGeometry(3, 3, 8), white, 0, 75, 0, o); mesh(new THREE.SphereGeometry(0.6), red, 0, 77.4, 0, o); const h = new THREE.Group(); h.position.set(0, 75, 5); for (let b = 0; b < 3; b++) { const m = new THREE.Mesh(blade, white); m.rotation.z = b * Math.PI * 2 / 3; h.add(m); } o.add(h); o.rotation.y = 0.9 + r() * 0.3; const sp = 1.5 + r(), ph = r() * 6; anim.push((t) => { h.rotation.z = t * sp + ph; }); g.add(o); foams.push([q[0], q[1], 6]); }
   }
-  if (id !== 'burun') { // yelkenliler / balıkçı tekneleri
+  if (id !== 'burun' && id !== 'kizil') { // yelkenliler / balıkçı tekneleri
     const hull = new THREE.CylinderGeometry(1.8, 1, 11, 8, 1).rotateX(Math.PI / 2).scale(1, 0.75, 1), tri = (a, b, c) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c], 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1], 2)); q.computeVertexNormals(); return q; };
     const cols = ice ? ['#e8743b', '#d7263d'] : ['#fbf8ef', '#ffc917', '#d7263d', '#fbf8ef', '#1546a0'];
     for (let i = 0; i < 16; i++) { const q = spot(8, 10, 160); if (!q) continue; const o = new THREE.Group(), c = M(cols[i % cols.length], { side: THREE.DoubleSide, roughness: 0.9 }); mesh(hull, M(i % 2 ? '#5a3a28' : '#f3ead7'), 0, 0.6, 0, o); mesh(new THREE.CylinderGeometry(0.1, 0.14, 15, 5), M('#5a3a28'), 0, 8, 0, o); mesh(tri([0, 2.2, 0.3], [0.7, 2.4, 6], [0, 15, 0.3]), c, 0, 0, 0, o); mesh(tri([0, 2, -0.4], [0.5, 2, -5.4], [0, 13, -0.4]), c, 0, 0, 0, o); o.scale.setScalar(1.5); o.position.set(q[0], 0, q[1]); const a = r() * 6; anim.push((t) => { o.position.y = waveHeight(q[0], q[1], t); o.rotation.set(Math.sin(t * 0.9 + a) * 0.06, a, Math.sin(t * 0.7 + a * 2) * 0.1 + 0.08); }); g.add(o); }

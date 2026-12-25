@@ -4,7 +4,7 @@ One-on-one race car duels on roads built above (and under) a stormy sea. Drawn l
 English and Japanese. An original game: every car, track, picture, sound and tune here is made in code for it.
 
 - **Modes:** duel against the computer, two players on one keyboard (split screen), time trial with a ghost
-- **Tracks:** Lantern Bay, Gale Cape (lightning, crosswind), Aurora Reach (ice, corkscrew), Undertow (undersea glass tunnel)
+- **Tracks:** Red Drop (a dark pipe you can drive all the way round, a shortcut off the edge), Lantern Bay, Gale Cape (lightning, crosswind), Aurora Reach (ice, corkscrew), Undertow (undersea glass tunnel)
 - **Cars:** Gull, Manta, Swordfish, Crab
 
 ## Pilots and weather
@@ -17,6 +17,15 @@ The weather worsens with every lap. On the last lap the music speeds up, and in 
 When two cars run side by side and hit each other, they can jam together. Tap the steering key toward your rival faster than they do:
 the winner breaks through with a boost, the loser is thrown into the rail. The camera cuts and slow motion can be turned off in Settings.
 
+## Whirl
+
+With at least 35% wind in the tank, whirl shoots out spikes and spins the car twice. It cuts and throws a rival beside you. If both cars whirl, the blades cross and both are thrown apart.
+
+## Red Drop
+
+- **The pipe:** the road rolls up into a closed tube. Walls and ceiling are road too. The middle is unlit: only headlights, reflectors and pillars that show up late.
+- **The edge:** one stretch has no rail. Leap off it and you land on the road far below, about a quarter of a lap ahead. The landing costs about half the body, so a damaged car is wrecked instead and gains nothing.
+
 ## Controls
 
 | | Solo | Player 1 | Player 2 | Gamepad |
@@ -26,6 +35,7 @@ the winner breaks through with a boost, the loser is thrown into the rail. The c
 | Wind boost | Space | F | L | X |
 | Drift | Shift | G | K | Y |
 | Broadside | Q E | Q E | I O | LB RB |
+| Whirl | C or Enter | R | U | B |
 | Pause | Esc | Esc | Esc | Start |
 
 Touch buttons appear on phones and tablets.

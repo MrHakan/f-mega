@@ -25,13 +25,13 @@ export class Audio {
     if (this.c) { if (this.c.state === 'suspended') this.c.resume(); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return; const c = this.c = new C();
     this.master = c.createDynamicsCompressor(); this.master.threshold.value = -14; this.master.ratio.value = 5; this.master.connect(c.destination);
-    this.music = c.createGain(); this.sfx = c.createGain(); this.muf = c.createBiquadFilter(); this.muf.type = 'lowpass'; this.muf.frequency.value = 18000; this.music.connect(this.muf).connect(this.master); this.sfx.connect(this.master); this.setVol();
+    this.music = c.createGain(); this.sfx = c.createGain(); this.muf = c.createBiquadFilter(); this.muf.type = 'lowpass'; this.muf.frequency.value = 18000; this.bed = c.createGain(); this.vox = c.createGain(); this.music.connect(this.muf).connect(this.bed).connect(this.master); this.sfx.connect(this.master); this.vox.connect(this.master); this.setVol();
     const n = c.sampleRate * 2, b = this.noise = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     // kısa yankı
     const dl = c.createDelay(0.5), fb = c.createGain(), wet = c.createGain(); dl.delayTime.value = 0.21; fb.gain.value = 0.3; wet.gain.value = 0.22; dl.connect(fb).connect(dl); dl.connect(wet).connect(this.music); this.echo = dl;
     if (this.want) this.play(this.want);
   }
-  setVol(v) { Object.assign(this.vol, v); if (!this.c) return; this.music.gain.value = this.vol.music ** 2 * 0.55; this.sfx.gain.value = this.vol.sfx ** 2 * 0.9; }
+  setVol(v) { Object.assign(this.vol, v); if (!this.c) return; this.music.gain.value = this.vol.music ** 2 * 0.55; this.sfx.gain.value = this.vol.sfx ** 2 * 0.9; this.vox.gain.value = this.vol.sfx ** 2 * 2.3; }
   play(id) {
     this.want = id; if (!this.c || this.song === SONGS[id]) return; this.song = SONGS[id]; this.pos = 0; this.next = this.c.currentTime + 0.08;
     clearInterval(this.timer); this.timer = setInterval(() => this.sched(), 30);
@@ -108,10 +108,14 @@ export class Audio {
       case 'lose': [7, 3, 0, -5].forEach((s, i) => this.tone(mtof(57 + s), mtof(57 + s), 0.3, 0.13, 'triangle', i * 0.16)); break;
     }
   }
+  /** Konuşma bitene kadar müziği kısar */
+  hush(sec) { const t = this.c.currentTime, g = this.bed.gain; this.quiet = Math.max(this.quiet || 0, t + sec); g.cancelScheduledValues(t); g.setTargetAtTime(0.28, t, 0.03); g.setTargetAtTime(1, this.quiet, 0.25); }
   /** Pilot sesi: ünlü biçimlendiricilerinden geçen kısa heceler (kelime değil, mırıltı) */
   babble(voice, text, pan = 0) {
     if (!this.c || this.c.state !== 'running') return; const c = this.c, n = Math.max(2, Math.min(9, Math.round([...text].length / (/[\u3040-\u9fff]/.test(text) ? 1.6 : 3.4)))), loud = /[!！]/.test(text) ? 1.25 : 1;
-    const out = c.createGain(), pn = c.createStereoPanner?.(); out.gain.value = 0.85 * loud; if (pn) { pn.pan.value = pan; out.connect(pn).connect(this.sfx); } else out.connect(this.sfx);
+    const out = c.createGain(), pn = c.createStereoPanner?.(); out.gain.value = 0.85 * loud; if (pn) { pn.pan.value = pan; out.connect(pn).connect(this.vox); } else out.connect(this.vox);
+    // aynı yerden konuşan yeni pilot öncekinin sözünü keser
+    this.said ??= {}; this.said[pan]?.gain.setTargetAtTime(0, c.currentTime, 0.015); this.said[pan] = out; this.hush(voice.rate * (n * 1.5 + 0.4));
     for (let i = 0; i < n; i++) {
       const t = c.currentTime + 0.02 + i * voice.rate * 1.5, len = voice.rate * (i === n - 1 ? 1.7 : 1.1), [f1, f2] = voice.v[Math.floor(Math.random() * voice.v.length)], o = c.createOscillator(), g = c.createGain(), k = voice.f * (1 + (Math.random() - 0.5) * 0.18) * (i === n - 1 ? 0.88 : 1) * (loud > 1 ? 1.12 : 1);
       o.type = 'sawtooth'; o.frequency.setValueAtTime(k * 1.06, t); o.frequency.linearRampToValueAtTime(k * 0.95, t + len);

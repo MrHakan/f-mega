@@ -165,7 +165,7 @@ function overtake() { // yakın geçişte kısa ağır çekim
 }
 
 function garage(dt) {
-  const c = cams[0], two = pick.mode === 'two', wide = innerWidth > 700 && innerWidth > innerHeight, lit = U.sunDir.value.dot(v3.set(...track.frame(-16).r)) < 0 ? -1 : 1, a = lit * (0.66 + Math.sin(clock * 0.22) * 0.3), d = (two ? 14.5 : 12.8) * (wide ? 1 : Math.max(1.05, 1.5 / Math.max(c.aspect, 0.35) * 0.62));
+  const c = cams[0], two = pick.mode === 'two', wide = innerWidth > 599 && innerWidth > innerHeight, lit = U.sunDir.value.dot(v3.set(...track.frame(-16).r)) < 0 ? -1 : 1, a = lit * (0.66 + Math.sin(clock * 0.22) * 0.3), d = (two ? 14.5 : 12.8) * (wide ? 1 : Math.max(1.05, 1.5 / Math.max(c.aspect, 0.35) * 0.62));
   frameMatrix(track, -16, 0, 0, M); v1.set(Math.sin(a) * d, 2.4 + Math.sin(clock * 0.31) * 0.5, -Math.cos(a) * d).applyMatrix4(M); c.position.copy(v1); c.up.set(0, 1, 0); v2.set(0, 0.6, 0).applyMatrix4(M); c.lookAt(v2); c.fov = 42;
   if (wide) c.setViewOffset(100, 100, Math.min(26, 21500 / innerWidth) * (innerWidth > 1000 && !two ? 0.42 : 1), 2, 100, 100); else c.setViewOffset(100, 100, 0, 27, 100, 100);
   (rigs[0].vel ||= new THREE.Vector3()).set(0, 0, 0); eng.fx.blurA.value = 0; eng.fx.fadeA.value = Math.max(0, eng.fx.fadeA.value - dt * 3);

@@ -22,7 +22,8 @@ Touch buttons appear on phones and tablets.
 
 ## Publish on GitHub Pages
 
-There is no build step. In the repository: **Settings → Pages → Build and deployment → Deploy from a branch**, pick the branch and `/ (root)`, then **Save**.
+There is no build step. In the repository, open **Settings → Pages** and set **Source** to **GitHub Actions**.
+Every push to `main` then publishes the site through `.github/workflows/pages.yml`; you can also start it by hand from the Actions tab.
 All paths are relative and every library and font is in the repository, so it works under any address.
 
 ## Run locally

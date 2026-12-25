@@ -27,9 +27,25 @@ export const PALETTES = {
   },
 };
 
+/** Son turda ulaşılan hava: aradaki her şey bunlara doğru kayar */
+const STORM = {
+  fener: { zenith: '#223c58', mid: '#76858a', horizon: '#dd9450', deep: '#0a3642', shallow: '#2a847e', cloudCol: '#8d7565', wave: 1.7, cloud: 0.86, fog: 0.00095, sunI: 2.3, env: 0.52, fill: 0.5 },
+  burun: { zenith: '#070d15', mid: '#152530', horizon: '#48574f', cloudCol: '#36434a', wave: 3.2, cloud: 1, fog: 0.0014, sunI: 0.55, env: 0.8, fill: 1.35 },
+  kutup: { zenith: '#0b0322', mid: '#30145c', horizon: '#80589e', cloudCol: '#3a2466', wave: 1.7, cloud: 0.34, fog: 0.00115, aurora: 1.75, sunI: 1, env: 1, fill: 0.62 },
+  derin: { zenith: '#020308', mid: '#0a141f', horizon: '#1e3843', cloudCol: '#16212b', wave: 1.9, cloud: 0.96, fog: 0.0013, sunI: 0.5, env: 0.8, fill: 0.78 },
+};
+const cx = new THREE.Color();
+/** k: 0..1 gerilim. Gökyüzü/deniz uniform'larını kaydırır, sahnenin kullanacağı değerleri döndürür. */
+export function setMood(id, k) {
+  const a = PALETTES[id], b = STORM[id], mixN = (n) => a[n] + ((b[n] ?? a[n]) - a[n]) * k; U.storm.value = k;
+  for (const n of ['zenith', 'mid', 'horizon', 'deep', 'shallow', 'cloudCol']) U[n].value.set(a[n]).lerp(cx.set(b[n] ?? a[n]), k);
+  for (const n of ['wave', 'cloud', 'aurora', 'fog']) U[n].value = mixN(n);
+  return { horizon: U.horizon.value, fog: mixN('fog'), sunI: mixN('sunI'), env: mixN('env'), fill: mixN('fill') };
+}
+
 export const U = {
   time: uniform(0), zenith: uniform(C('#000')), mid: uniform(C('#000')), horizon: uniform(C('#000')), sun: uniform(C('#fff')), sunDir: uniform(new THREE.Vector3(0, 1, 0)),
-  deep: uniform(C('#000')), shallow: uniform(C('#000')), wave: uniform(1), cloud: uniform(0), cloudCol: uniform(C('#fff')), aurora: uniform(0), stars: uniform(0), fog: uniform(0.001), flash: uniform(0), under: uniform(0), glow: uniform(0),
+  deep: uniform(C('#000')), shallow: uniform(C('#000')), wave: uniform(1), cloud: uniform(0), cloudCol: uniform(C('#fff')), aurora: uniform(0), stars: uniform(0), fog: uniform(0.001), flash: uniform(0), under: uniform(0), glow: uniform(0), storm: uniform(0),
 };
 export function setPalette(p) {
   for (const k of ['zenith', 'mid', 'horizon', 'sun', 'deep', 'shallow', 'cloudCol']) U[k].value.set(p[k]);

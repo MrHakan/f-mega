@@ -183,7 +183,7 @@ export class Pilot {
 
 export class Race {
   constructor(track, racers, { laps = track.def.laps, countdown = 4 } = {}) {
-    Object.assign(this, { track, racers, laps, t: -countdown, over: false, clash: null, clashRest: 3, touchT: 0, strikes: [], nextStrike: 5, events: [], autopilot: new Map() });
+    Object.assign(this, { track, racers, laps, t: -countdown, over: false, clash: null, clashRest: 3, touchT: 0, strikes: [], nextStrike: 5, events: [], autopilot: new Map(), fury: 0 });
   }
   /** a, b'nin kaç metre önünde (en yakın tur farkıyla) */
   gap(a, b) { const L = this.track.length; let d = (a.dist - b.dist) % L; if (d > L / 2) d -= L; if (d < -L / 2) d += L; return d; }
@@ -281,7 +281,7 @@ export class Race {
   storm(dt) {
     this.nextStrike -= dt;
     if (this.nextStrike <= 0) {
-      this.nextStrike = 4.5 + Math.random() * 4;
+      this.nextStrike = (4.5 + Math.random() * 4) * (1 - 0.45 * this.fury);
       const alive = this.racers.filter((r) => r.finish === null && !r.out);
       if (alive.length) {
         const r = alive[Math.floor(Math.random() * alive.length)], s = this.track.wrap(r.dist + Math.max(60, r.v) * 2 + 20 + Math.random() * 40);

@@ -39,16 +39,20 @@ export class Audio {
   /** Deniz altında müzik boğuklaşır */
   under(k) { this.uk = k; this.tone_(); }
   duck(on) { if (this.c) this.master.threshold.setTargetAtTime(on ? -40 : -14, this.c.currentTime, 0.1); }
+  /** Yarışın gerilimi 0..1: müzik hızlanır, son turda ton yükselir, davul sıklaşır */
+  tension(k) { this.tn = k; }
   sched() {
     const c = this.c, S = this.song; if (!S || c.state !== 'running') return; if (this.next < c.currentTime - 0.3) this.next = c.currentTime + 0.05;
     while (this.next < c.currentTime + 0.16) {
-      const i = this.pos % 7, bar = Math.floor(this.pos / 7), part = S.order[Math.floor(bar / 4) % S.order.length], row = THEME[part][bar % 4], t = this.next, st = S.step;
-      const deg = (d, oct = 0) => { const n = S.scale.length; return S.root + 12 * (oct + Math.floor(d / n)) + S.scale[((d % n) + n) % n]; };
+      const i = this.pos % 7, bar = Math.floor(this.pos / 7), part = S.order[Math.floor(bar / 4) % S.order.length], row = THEME[part][bar % 4], t = this.next; if (i === 0) this.tc = this.tn || 0; const T = this.tc, st = S.step * (1 - 0.075 * T), up = T > 0.9 ? 2 : 0;
+      const deg = (d, oct = 0) => { const n = S.scale.length; return S.root + up + 12 * (oct + Math.floor(d / n)) + S.scale[((d % n) + n) % n]; };
       const x = row[i];
       if (x !== null && x !== 'r') { let len = 1; while (i + len < 7 && row[i + len] === null) len++; this.fiddle(deg(x, 1), t, len * st * 0.95, 0.1 * S.lead); this.fiddle(deg(x - 3, 1), t, len * st * 0.9, 0.05 * S.lead); }
       const br = BASS[part][bar % 4]; if (i === 0 || i === 2 || i === 4 || i === 6) this.bass(deg(br + (i === 4 ? 4 : 0), -1), t, st * (i === 4 ? 1.7 : 1.3), 0.2);
       if (i === 0) { this.pad(deg(br, 0), t, st * 7); this.pad(deg(br + 4, 0), t, st * 7); }
       if (i === 0 || i === 4) this.kick(t, S.drums); if (i === 2 || i === 6) this.hit(t, 1800, 0.09, 0.16 * S.drums); this.hit(t, 7500, 0.03, (i % 2 ? 0.035 : 0.06) * S.drums);
+      if (T > 0.35) { if (i % 2) this.kick(t, 0.34 * T); if (i === 0) this.fiddle(deg(br, 2), t, st * 6.6, 0.026 * T); }
+      if (T > 0.9 && (i === 0 || i === 2 || i === 4)) { this.hit(t, 260, 0.12, 0.3); this.bass(deg(br, -2), t, st * 1.6, 0.2); }
       this.pos++; this.next += st;
     }
   }
@@ -80,6 +84,11 @@ export class Audio {
       case 'shove': N(1300, 0.1, 0.4, 'bandpass', 500); this.tone(150, 90, 0.07, 0.25, 'triangle'); break;
       case 'smash': N(900, 0.9, 1, 'lowpass', 120); N(5200, 0.3, 0.6, 'highpass'); this.tone(80, 24, 0.9, 0.9, 'sine'); this.metal(164, 0.15, 1.2); break;
       case 'pass': N(700, 0.6, 0.7, 'bandpass', 3600); this.tone(420, 190, 0.5, 0.08, 'sawtooth'); break;
+      case 'crack': N(6200, 0.09, 0.9, 'highpass'); [0.04, 0.09, 0.17, 0.24].forEach((d) => this.hit(t + d, 3800 + Math.random() * 3000, 0.06, 0.5, this.sfx, 'bandpass')); this.tone(1900, 700, 0.12, 0.08, 'triangle', 0.03); this.tone(70, 30, 0.9, 0.55, 'sine'); break;
+      case 'creak': [0, 0.35, 0.8].forEach((d, i) => this.tone(92 - i * 11, 61 - i * 6, 0.7, 0.12, 'sawtooth', d)); N(180, 1.6, 0.5, 'lowpass', 60); break;
+      case 'whale': this.tone(210, 92, 1.5, 0.11, 'sine'); this.tone(96, 172, 1.7, 0.1, 'sine', 1.1); break;
+      case 'rumble': N(130, 3.2, 0.7, 'lowpass', 40); break;
+      case 'foghorn': this.horn(98, 1.7, 0.3); this.horn(73.4, 1.7, 0.24); break;
       case 'slowin': this.tone(300, 60, 0.5, 0.22, 'sine'); N(3000, 0.4, 0.25, 'bandpass', 300); break;
       case 'scrape': N(3800, 0.12, 0.16, 'bandpass'); break;
       case 'jump': N(700, 0.7, 0.3, 'bandpass', 1600); break;
@@ -90,6 +99,17 @@ export class Audio {
       case 'lap': this.tone(784, 784, 0.1, 0.13); this.tone(1175, 1175, 0.2, 0.13, 'square', 0.1); break;
       case 'win': [0, 4, 7, 12, 16].forEach((s, i) => this.tone(mtof(64 + s), mtof(64 + s), 0.26, 0.14, 'square', i * 0.1)); this.horn(196, 1.2, 0.16); break;
       case 'lose': [7, 3, 0, -5].forEach((s, i) => this.tone(mtof(57 + s), mtof(57 + s), 0.3, 0.13, 'triangle', i * 0.16)); break;
+    }
+  }
+  /** Pilot sesi: ünlü biçimlendiricilerinden geçen kısa heceler (kelime değil, mırıltı) */
+  babble(voice, text, pan = 0) {
+    if (!this.c || this.c.state !== 'running') return; const c = this.c, n = Math.max(2, Math.min(9, Math.round([...text].length / (/[\u3040-\u9fff]/.test(text) ? 1.6 : 3.4)))), loud = /[!！]/.test(text) ? 1.25 : 1;
+    const out = c.createGain(), pn = c.createStereoPanner?.(); out.gain.value = 0.85 * loud; if (pn) { pn.pan.value = pan; out.connect(pn).connect(this.sfx); } else out.connect(this.sfx);
+    for (let i = 0; i < n; i++) {
+      const t = c.currentTime + 0.02 + i * voice.rate * 1.5, len = voice.rate * (i === n - 1 ? 1.7 : 1.1), [f1, f2] = voice.v[Math.floor(Math.random() * voice.v.length)], o = c.createOscillator(), g = c.createGain(), k = voice.f * (1 + (Math.random() - 0.5) * 0.18) * (i === n - 1 ? 0.88 : 1) * (loud > 1 ? 1.12 : 1);
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(k * 1.06, t); o.frequency.linearRampToValueAtTime(k * 0.95, t + len);
+      for (const [f, q, v] of [[f1, 6, 0.75], [f2, 9, 0.4]]) { const b = c.createBiquadFilter(), bg = c.createGain(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; bg.gain.value = v; o.connect(b).connect(bg).connect(g); }
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.5, t + 0.018); g.gain.setValueAtTime(0.42, t + len * 0.6); g.gain.exponentialRampToValueAtTime(0.0008, t + len); g.connect(out); o.start(t); o.stop(t + len + 0.03);
     }
   }
   horn(f, len, v) { const c = this.c, t = c.currentTime, g = c.createGain(), l = c.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = f * 5; g.connect(l).connect(this.sfx); this.env(g, t, 0.03, v, len); for (const m of [1, 1.006, 1.5]) this.osc('sawtooth', f * m, t, len, g); }

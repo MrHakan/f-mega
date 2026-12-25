@@ -11,6 +11,14 @@ const en = {
   stats: ['Speed', 'Thrust', 'Turning', 'Body'], left: 'Left', right: 'Right', prev: 'Previous car', nextC: 'Next car', place: ['st', 'nd'],
   crafts: { marti: ['Gull', 'All-rounder'], vatoz: ['Manta', 'Corner specialist'], kilic: ['Swordfish', 'Fastest in a line'], yengec: ['Crab', 'Heavy and stubborn'] },
   tracks: { fener: ['Lantern Bay', 'Calm', 'Wide bends in the morning sun. The best place to learn the lines.'], burun: ['Gale Cape', 'Rough', 'Lightning strikes and a wind that hits side-on. The high bridge has no rails.'], kutup: ['Aurora Reach', 'Expert', 'Ice, a corkscrew and two gaps. At one point the road rolls right over.'], derin: ['Undertow', 'Expert', 'A night race that dives under the sea, into a long glass tunnel with whales overhead.'] },
+  chat: 'Pilot cut-ins and chatter',
+  pilots: { marti: ['Mira Halden', 'Flew the mail between lighthouses.'], vatoz: ['Idris Vale', 'Free diver. Talks less than the sea.'], kilic: ['Lorcan Vey', 'Fencing champion. Will mention it.'], yengec: ['Nana Bruk', 'Fifty years of trawlers, no brakes.'] },
+  lines: {
+    marti: { start: ['Good wind today!', 'Mail plane, clear for take-off!'], pass: ['Coming through!', 'Wave as I go by!'], clash: ['Hold on, little gull!', 'Not this time!'], win: ['And we are flying!', 'Special delivery!'], lose: ['Ow! My paint!', 'That was rude!'], fall: ['Too low, too low!'], final: ['One more lap. Breathe.'], first: ['Home before the rain.'], last: ['The next tide is mine.'] },
+    vatoz: { start: ['Quiet now.', 'Deep breath.'], pass: ['You were loud.', 'Drift behind.'], clash: ['Breathe. Push.', 'Hold.'], win: ['Down you go.', 'Pressure wins.'], lose: ['...Deep water.', 'Hm.'], fall: ['Wrong dive.'], final: ['The sea is listening.'], first: ['Silence again.'], last: ['I ran out of air.'] },
+    kilic: { start: ['Do try to keep up.', 'Swords up, everyone.'], pass: ['Mind the point!', 'After me. Always.'], clash: ['En garde!', 'Have at you!'], win: ['Touché.', 'A textbook thrust.'], lose: ['My fin! Barbarian!', 'Foul! Foul, I say!'], fall: ['This is undignified!'], final: ['The last act, then.'], first: ['Was there a second car?'], last: ['I demand a rematch.'] },
+    yengec: { start: ['Engine is warm. So is the soup.', 'Buckle up, child.'], pass: ['Out of Nana\'s way!', 'Beep beep, dear.'], clash: ['You push like a shrimp!', 'Come here, you!'], win: ['Sit down, child.', 'Ha! Like cracking shells.'], lose: ['Oof! My hip!', 'You will pay for that!'], fall: ['Fetch me a rope!'], final: ['Now I am awake.'], first: ['Soup is on the winner.'], last: ['Fifty years. Never seen that.'] },
+  },
   levels: { cirak: 'Deckhand', kaptan: 'Skipper', reis: 'Admiral' },
   unsupported: 'This browser has neither WebGPU nor WebGL2. Try a current Chrome, Edge, Firefox or Safari.', failed: 'The graphics engine could not start: {0}',
 };
@@ -26,6 +34,14 @@ const ja = {
   stats: ['速さ', '加速', '旋回', '車体'], left: '左', right: '右', prev: '前の車', nextC: '次の車', place: ['位', '位'],
   crafts: { marti: ['カモメ', '万能型'], vatoz: ['マンタ', 'コーナーの達人'], kilic: ['メカジキ', '直線最速'], yengec: ['カニ', '重くて頑固'] },
   tracks: { fener: ['灯台湾', '初級', '朝日の中のゆるいカーブ。ライン取りを覚えるならここ。'], burun: ['疾風岬', '中級', '雷が落ち、横風が吹きつける。高い橋には壁がない。'], kutup: ['極光海路', '上級', '氷、きりもみ、切れ目が二つ。途中で道が一回転する。'], derin: ['海底回廊', '上級', '夜の海へ潜るコース。長いガラスのトンネルの外をクジラが泳ぐ。'] },
+  chat: 'パイロットのカットインとセリフ',
+  pilots: { marti: ['ミラ・ハルデン', '灯台から灯台へ郵便を運んだ飛行士。'], vatoz: ['イドリス・ヴェイル', '素潜りの達人。海より無口。'], kilic: ['ロルカン・ヴェイ', 'フェンシング王者。必ず自慢する。'], yengec: ['ナナ・ブルク', '漁船で五十年。ブレーキは知らない。'] },
+  lines: {
+    marti: { start: ['いい風ね！', '郵便機、発進！'], pass: ['お先に！', '手を振ってね！'], clash: ['がんばって、カモメちゃん！', '今度は負けない！'], win: ['さあ、飛ぶよ！', '速達です！'], lose: ['塗装がー！', 'ひどい！'], fall: ['低すぎる、低すぎる！'], final: ['あと一周。深呼吸。'], first: ['雨の前に帰れたわ。'], last: ['次の潮は私のもの。'] },
+    vatoz: { start: ['静かに。', '深く吸え。'], pass: ['うるさかったな。', '後ろで漂え。'], clash: ['吸って、押す。', '耐えろ。'], win: ['沈め。', '水圧の勝ちだ。'], lose: ['…深いな。', 'ふむ。'], fall: ['潜る場所を間違えた。'], final: ['海が聞いている。'], first: ['また静かになった。'], last: ['息が切れた。'] },
+    kilic: { start: ['ついて来られるかな。', '諸君、剣を構えよ。'], pass: ['切っ先に注意！', '常に私が先だ。'], clash: ['いざ、勝負！', '受けてみよ！'], win: ['一本。', '教科書どおりの突きだ。'], lose: ['私のヒレが！野蛮人め！', '反則だ！反則！'], fall: ['なんと無様な！'], final: ['では、最終幕だ。'], first: ['二台目などいたかね？'], last: ['再戦を要求する。'] },
+    yengec: { start: ['エンジンもスープも温まったよ。', 'つかまってな。'], pass: ['ナナ様のお通りだ！', 'はいはい、どいた。'], clash: ['エビみたいな力だね！', 'こっちへおいで！'], win: ['座ってな、坊や。', '殻割りより楽だね！'], lose: ['いたた、腰が！', '高くつくよ！'], fall: ['縄を持っといで！'], final: ['やっと目が覚めた。'], first: ['スープは勝者のおごりだよ。'], last: ['五十年で初めて見たよ。'] },
+  },
   levels: { cirak: '見習い', kaptan: '船長', reis: '提督' },
   unsupported: 'このブラウザはWebGPUにもWebGL2にも対応していません。最新のChrome、Edge、Firefox、Safariをお試しください。', failed: '描画エンジンを起動できませんでした: {0}',
 };

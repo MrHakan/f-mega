@@ -1,6 +1,6 @@
 // Pist geometrisi: güverte, korkuluk, şeritler, ayaklar, lambalar, viraj levhaları, start takı.
 import * as THREE from 'three/webgpu';
-import { Fn, vec3, vec4, float, uv, mix, sin, fract, abs, max, step, positionWorld, mx_noise_float, normalWorld, attribute } from 'three/tsl';
+import { Fn, vec3, vec4, float, uv, mix, sin, fract, abs, max, step, positionWorld, mx_noise_float, normalWorld, attribute, hash, floor, texture, vec2 } from 'three/tsl';
 import { smoothstep } from './tsl-util.js';
 import { drawFlag, plain } from './flags.js';
 import { U, PALETTES } from './sky.js';
@@ -112,7 +112,7 @@ export function buildRoad(track, p) {
   const chk = canvasTex(256, 64, (c) => { for (let i = 0; i < 16; i++) for (let j = 0; j < 4; j++) { c.fillStyle = (i + j) % 2 ? '#14181f' : '#fbf8ef'; c.fillRect(i * 16, j * 16, 16, 16); } });
   add(extrude(track, [[-hw, 0.05], [hw, 0.05]], [[1, 7]], { vScale: 1 / 6 }), new THREE.MeshStandardNodeMaterial({ map: chk, roughness: 0.6 }));
 
-  const tun = track.zones.find((z) => z.type === 'tunnel'); if (tun) g.add(tunnel(track, p, tun));
+  const tun = track.zones.find((z) => z.type === 'tunnel'); if (tun) { const tg = tunnel(track, p, tun); g.userData.leaks = tg.userData.leaks; g.add(tg); }
   g.add(pylons(track, p), lamps(track, p, tun ? cut(L, [...gaps, ...opens, [tun.s0, tun.s1]]) : railed), boards(track, p), gantry(track, p));
   g.traverse((m) => { if (m.isMesh) m.frustumCulled = m.isInstancedMesh ? false : m.frustumCulled; });
   return g;
@@ -158,9 +158,40 @@ function tunnel(track, p, z) {
   const rib = new THREE.BufferGeometry(); rib.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); rib.setIndex(I); rib.computeVertexNormals();
   const n = Math.floor((z.s1 - z.s0) / 14), sv = new Float32Array(n), rm = new THREE.MeshStandardNodeMaterial({ color: '#141833', roughness: 0.5, side: THREE.DoubleSide }); const im = new THREE.InstancedMesh(rib, rm, n), m = new THREE.Matrix4();
   for (let i = 0; i < n; i++) { const s = z.s0 + 2 + i * 14; sv[i] = i; frameMatrix(track, s, 0, 0, m); im.setMatrixAt(i, m); } rib.setAttribute('ribIdx', new THREE.InstancedBufferAttribute(sv, 1));
-  const wave = fract(attribute('ribIdx', 'float').mul(0.075).sub(U.time.mul(0.9))), warm = step(0.5, fract(attribute('ribIdx', 'float').mul(0.125))); rm.emissiveNode = mix(vec3(0.2, 1.5, 1.2), vec3(1.7, 0.35, 0.9), warm).mul(smoothstep(0.55, 1, wave).mul(2.1).add(0.16)); g.add(im);
+  const ri = floor(attribute('ribIdx', 'float').add(0.5)), wave = fract(ri.mul(0.075).sub(U.time.mul(0.9))), warm = step(0.5, fract(ri.mul(0.125).add(0.01))); const al = smoothstep(0.62, 1, U.storm), flick = step(0.3, hash(floor(U.time.mul(11)).mul(7).add(ri.mul(13)).add(40))).mul(0.8).add(0.2);
+  rm.emissiveNode = mix(mix(vec3(0.2, 1.5, 1.2), vec3(1.7, 0.35, 0.9), warm).mul(smoothstep(0.55, 1, wave).mul(2.1).add(0.16)), vec3(2.3, 0.72, 0.1).mul(sin(U.time.mul(4.4).sub(ri.mul(0.5))).mul(0.5).add(0.55)).mul(flick).mul(1.15), al); g.add(im);
+  g.userData.leaks = breach(track, g, a, b);
   for (const s of [z.s0, z.s1]) { const f = new THREE.Mesh(rib, new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(p.glow).multiplyScalar(2) })); f.applyMatrix4(frameMatrix(track, s, 0, 0).multiply(new THREE.Matrix4().makeScale(1.05, 1.06, 4))); g.add(f); }
   return g;
+}
+
+/** Gerilim arttıkça cam çatlar, su fışkırır. Her birinin eşiği (thr) vardır; U.storm eşiği geçince belirir. */
+function breach(track, g, a, b) {
+  const r = rng(4242), prof = archProfile(track, -0.12, 40), leaks = [], n = 64, m = new THREE.Matrix4(), q = new THREE.Matrix4();
+  const tex = canvasTex(512, 512, (c) => {
+    c.translate(256, 256); c.strokeStyle = '#fff'; c.lineCap = 'round'; const spokes = [];
+    for (let i = 0; i < 13; i++) { let an = i / 13 * 6.283 + r() * 0.3, d = 6; const L = 120 + r() * 125, pts = [[0, 0]]; while (d < L) { d += 16 + r() * 22; an += (r() - 0.5) * 0.34; pts.push([Math.cos(an) * d, Math.sin(an) * d]); } spokes.push(pts); pts.forEach((p, k) => { if (!k) return; c.lineWidth = Math.max(1.4, 8 * (1 - k / pts.length)); c.globalAlpha = 1 - k / pts.length * 0.5; c.beginPath(); c.moveTo(...pts[k - 1]); c.lineTo(...p); c.stroke(); }); }
+    c.lineWidth = 3; for (let ring = 1; ring < 5; ring++) for (let i = 0; i < 13; i++) if (r() < 0.72) { const u = spokes[i][ring], v = spokes[(i + 1) % 13][ring]; if (u && v) { c.globalAlpha = 0.75 - ring * 0.12; c.beginPath(); c.moveTo(...u); c.lineTo(...v); c.stroke(); } }
+  }, false);
+  const thr = new Float32Array(n), cm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), plane = new THREE.PlaneGeometry(1, 1), im = new THREE.InstancedMesh(plane, cm, n);
+  const JP = [], JU = [], JT = [], JI = [], jet = (path, w0, w1, side, t) => { const o = JP.length / 3; path.forEach((p, i) => { const k = i / (path.length - 1), w = w0 + (w1 - w0) * k; for (const s of [-1, 1]) { JP.push(p.x + side.x * w * s, p.y + side.y * w * s, p.z + side.z * w * s); JU.push((s + 1) / 2, k); JT.push(t); } if (i) JI.push(o + i * 2 - 2, o + i * 2 - 1, o + i * 2, o + i * 2 - 1, o + i * 2 + 1, o + i * 2); }); };
+  const pools = [];
+  for (let i = 0; i < n; i++) {
+    const s = a + 24 + (b - a - 48) * (i + r() * 0.8) / n, k = 4 + Math.floor(r() * 32), [x, y] = prof[k], [x0, y0] = prof[k - 1], [x1, y1] = prof[k + 1], l = Math.hypot(x1 - x0, y1 - y0), nx = (y1 - y0) / l, ny = -(x1 - x0) / l; // içe bakan normal
+    const t = thr[i] = 0.3 + 0.62 * ((i * 7) % n) / n, size = 6 + r() * 6.5; frameMatrix(track, s, x, y, m); q.makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-ny, nx, 0), new THREE.Vector3(nx, ny, 0)).multiply(new THREE.Matrix4().makeScale(size, size, 1)); im.setMatrixAt(i, m.clone().multiply(q));
+    const wet = i % 5 < 3 && y > 2.4; leaks.push({ s, x, y, nx, ny, thr: t, wet }); if (!wet) continue;
+    const path = []; let px = x, py = y, vx = nx * 7, vy = ny * 7; for (let j = 0; j < 40 && py > 0.05; j++) { path.push(toWorld(track, s, px, py).clone()); vy -= 26 * 0.045; px += vx * 0.045; py += vy * 0.045; if (Math.abs(px) > track.hw - 0.3) px = Math.sign(px) * (track.hw - 0.3); }
+    const f = track.frame(s); jet(path, 0.16, 2.1, new THREE.Vector3(...f.t), t); jet(path, 0.16, 1.5, new THREE.Vector3(...f.r), t); pools.push([s, px, 4.5 + r() * 3.5, t]);
+  }
+  plane.setAttribute('thr', new THREE.InstancedBufferAttribute(thr, 1)); const T = attribute('thr', 'float'), grow = smoothstep(0, 0.1, U.storm.sub(T)), cu = uv().sub(0.5).div(grow.mul(0.75).add(0.25)), inside = step(abs(cu.x), 0.5).mul(step(abs(cu.y), 0.5)), ink = texture(tex, cu.add(0.5)).a;
+  cm.colorNode = vec3(1.3, 2.3, 2.3); cm.opacityNode = ink.mul(inside).mul(step(0.001, grow)).mul(0.9); im.frustumCulled = false; im.renderOrder = 4; g.add(im);
+  const jg = new THREE.BufferGeometry(); jg.setAttribute('position', new THREE.Float32BufferAttribute(JP, 3)); jg.setAttribute('uv', new THREE.Float32BufferAttribute(JU, 2)); jg.setAttribute('thr', new THREE.Float32BufferAttribute(JT, 1)); jg.setIndex(JI);
+  const jm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }), on = smoothstep(0.03, 0.12, U.storm.sub(T)), str = mx_noise_float(vec2(uv().x.mul(5).add(T.mul(90)), uv().y.mul(4.5).sub(U.time.mul(7)))).mul(0.5).add(0.5);
+  jm.colorNode = mix(vec3(0.45, 0.95, 0.98), vec3(1.7, 2, 2), str); jm.opacityNode = on.mul(smoothstep(0.5, 0.1, abs(uv().x.sub(0.5)))).mul(str.mul(0.75).add(0.12)).mul(uv().y.mul(-0.45).add(1)); const js = new THREE.Mesh(jg, jm); js.renderOrder = 5; js.frustumCulled = false; g.add(js);
+  const pg = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), pt = new Float32Array(pools.length), pm = flat(new THREE.MeshStandardNodeMaterial({ transparent: true, depthWrite: false, roughness: 0.03, metalness: 0.1 })), pi = new THREE.InstancedMesh(pg, pm, pools.length);
+  pools.forEach(([s, x, size, t], i) => { frameMatrix(track, s, x * 0.9, 0.06, m); pi.setMatrixAt(i, m.multiply(q.makeScale(size, 1, size * 1.7))); pt[i] = t; }); pg.setAttribute('thr', new THREE.InstancedBufferAttribute(pt, 1));
+  const d = uv().sub(0.5).length().mul(2), nz = mx_noise_float(positionWorld.xz.mul(0.4)).mul(0.3), rip = smoothstep(0.75, 1, sin(d.mul(26).sub(U.time.mul(11)))); pm.colorNode = vec3(0.05, 0.16, 0.2); pm.emissiveNode = vec3(0.1, 0.5, 0.48).mul(rip).mul(float(1).sub(d).max(0)); pm.opacityNode = on.mul(smoothstep(1, 0.72, d.add(nz))).mul(0.72); pi.renderOrder = 3; pi.frustumCulled = false; g.add(pi);
+  return leaks;
 }
 
 function pylons(track, p) {

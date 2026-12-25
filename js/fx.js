@@ -35,7 +35,7 @@ export class Particles {
 /** Kameranın çevresinde sarmalanan yağmur / kar / hava tozu; çizgi boyu kameraya göre hızla uzar. */
 export function makeWeather(kind, q) {
   const n = Math.round({ rain: 5200, snow: 2600, mote: 420 }[kind] * q), g = quad(), b = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) b[i] = Math.random(); g.setAttribute('seed', new THREE.InstancedBufferAttribute(b, 3)); g.instanceCount = n;
-  const cam = uniform(new THREE.Vector3()), cv = uniform(new THREE.Vector3()), box = vec3(70, 46, 70), fall = { rain: [9, -46, 4], snow: [5, -4, 2], mote: [3, 0, 1] }[kind], wd = { rain: 0.016, snow: 0.05, mote: 0.02 }[kind];
+  const amt = uniform(1), cam = uniform(new THREE.Vector3()), cv = uniform(new THREE.Vector3()), box = vec3(70, 46, 70), fall = { rain: [9, -46, 4], snow: [5, -4, 2], mote: [3, 0, 1] }[kind], wd = { rain: 0.016, snow: 0.05, mote: 0.02 }[kind];
   const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide });
   m.vertexNode = Fn(() => {
     const vel = vec3(...fall), w = mod(attribute('seed', 'vec3').mul(box).add(vel.mul(U.time)).sub(cam), box).sub(box.mul(0.5)).add(cam);
@@ -46,9 +46,9 @@ export function makeWeather(kind, q) {
   })();
   const spd = clamp(length(cv).div(90), 0, 1);
   const col = { rain: vec3(0.55, 0.68, 0.74), snow: vec3(0.9, 0.95, 1), mote: vec3(1, 0.96, 0.85) }[kind], al = { rain: spd.mul(0.1).add(0.3), snow: spd.mul(0.2).add(0.45), mote: spd.pow(2).mul(0.5) }[kind];
-  m.fragmentNode = Fn(() => { const e = smoothstep(1, 0.2, uv().x.sub(0.5).abs().mul(2)).mul(smoothstep(0, 0.3, uv().y)).mul(smoothstep(1, 0.7, uv().y)); return vec4(col.mul(e).mul(al), 1); })();
+  m.fragmentNode = Fn(() => { const e = smoothstep(1, 0.2, uv().x.sub(0.5).abs().mul(2)).mul(smoothstep(0, 0.3, uv().y)).mul(smoothstep(1, 0.7, uv().y)); return vec4(col.mul(e).mul(al).mul(amt), 1); })();
   m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneFactor;
-  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 9; mesh.track = (c, v) => { cam.value.copy(c); cv.value.copy(v); }; return mesh;
+  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 9; mesh.amount = (k) => { amt.value = k; }; mesh.track = (c, v) => { cam.value.copy(c); cv.value.copy(v); }; return mesh;
 }
 
 /** Kanat ucu izi: kayarken ve rüzgâr basarken parlayan şerit */

@@ -7,6 +7,11 @@ English and Japanese. An original game: every car, track, picture, sound and tun
 - **Tracks:** Lantern Bay, Gale Cape (lightning, crosswind), Aurora Reach (ice, corkscrew), Undertow (undersea glass tunnel)
 - **Cars:** Gull, Manta, Swordfish, Crab
 
+## Pilots and weather
+
+Each car has its own pilot: Mira Halden (Gull), Idris Vale (Manta), Lorcan Vey (Swordfish) and Nana Bruk (Crab). They cut in at key moments and can be turned off in Settings.
+The weather worsens with every lap. On the last lap the music speeds up, and in Undertow the tunnel glass cracks and starts to leak.
+
 ## Wheel lock
 
 When two cars run side by side and hit each other, they can jam together. Tap the steering key toward your rival faster than they do:
@@ -50,6 +55,7 @@ URL options: `?lang=en|ja`, `?webgl` (force WebGL2), `?gfx=high|balanced|light` 
 | `js/sim.js` | driving physics, computer drivers, race rules |
 | `js/road.js`, `js/world.js`, `js/sky.js`, `js/crafts.js`, `js/fx.js` | road, scenery, sky and sea, cars, effects |
 | `js/engine.js` | renderer, split screen, bloom, motion blur |
+| `js/pilots.js` | the four pilots, drawn as SVG |
 | `js/audio.js` | synthesised engine, effects and the 7/8 music |
 
 Libraries: [three.js](https://threejs.org) (MIT). Fonts: Sofia Sans and M PLUS 1p (SIL Open Font License). Licences are next to the files.

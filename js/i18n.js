@@ -11,7 +11,8 @@ const en = {
   stats: ['Speed', 'Thrust', 'Turning', 'Body'], left: 'Left', right: 'Right', prev: 'Previous car', nextC: 'Next car', place: ['st', 'nd'],
   crafts: { marti: ['Gull', 'All-rounder'], vatoz: ['Manta', 'Corner specialist'], kilic: ['Swordfish', 'Fastest in a line'], yengec: ['Crab', 'Heavy and stubborn'] },
   tracks: { fener: ['Lantern Bay', 'Calm', 'Wide bends in the morning sun. The best place to learn the lines.'], burun: ['Gale Cape', 'Rough', 'Lightning strikes and a wind that hits side-on. The high bridge has no rails.'], kutup: ['Aurora Reach', 'Expert', 'Ice, a corkscrew and two gaps. At one point the road rolls right over.'], derin: ['Undertow', 'Expert', 'A night race that dives under the sea, into a long glass tunnel with whales overhead.'] },
-  chat: 'Pilot cut-ins and chatter',
+  chat: 'Pilot cut-ins and chatter', inkLook: 'Comic ink look',
+  sfxw: { lock: 'KRANG!', smash: 'KRAKK!', boost: 'VWOOM!', land: 'THUNK!', rail: 'SKREEK!', splash: 'SPLOSH!', crack: 'KRSSH!', wreck: 'KABLAM!', zap: 'ZZRAK!' },
   pilots: { marti: ['Mira Halden', 'Flew the mail between lighthouses.'], vatoz: ['Idris Vale', 'Free diver. Talks less than the sea.'], kilic: ['Lorcan Vey', 'Fencing champion. Will mention it.'], yengec: ['Nana Bruk', 'Fifty years of trawlers, no brakes.'] },
   lines: {
     marti: { start: ['Good wind today!', 'Mail plane, clear for take-off!'], pass: ['Coming through!', 'Wave as I go by!'], clash: ['Hold on, little gull!', 'Not this time!'], win: ['And we are flying!', 'Special delivery!'], lose: ['Ow! My paint!', 'That was rude!'], fall: ['Too low, too low!'], final: ['One more lap. Breathe.'], first: ['Home before the rain.'], last: ['The next tide is mine.'] },
@@ -34,7 +35,8 @@ const ja = {
   stats: ['速さ', '加速', '旋回', '車体'], left: '左', right: '右', prev: '前の車', nextC: '次の車', place: ['位', '位'],
   crafts: { marti: ['カモメ', '万能型'], vatoz: ['マンタ', 'コーナーの達人'], kilic: ['メカジキ', '直線最速'], yengec: ['カニ', '重くて頑固'] },
   tracks: { fener: ['灯台湾', '初級', '朝日の中のゆるいカーブ。ライン取りを覚えるならここ。'], burun: ['疾風岬', '中級', '雷が落ち、横風が吹きつける。高い橋には壁がない。'], kutup: ['極光海路', '上級', '氷、きりもみ、切れ目が二つ。途中で道が一回転する。'], derin: ['海底回廊', '上級', '夜の海へ潜るコース。長いガラスのトンネルの外をクジラが泳ぐ。'] },
-  chat: 'パイロットのカットインとセリフ',
+  chat: 'パイロットのカットインとセリフ', inkLook: 'コミック風の描線',
+  sfxw: { lock: 'ガキィン！', smash: 'バキャッ！', boost: 'ブォン！', land: 'ズシャッ！', rail: 'ギャリッ！', splash: 'ザブン！', crack: 'ピシィッ！', wreck: 'ドガシャ！', zap: 'ビシャッ！' },
   pilots: { marti: ['ミラ・ハルデン', '灯台から灯台へ郵便を運んだ飛行士。'], vatoz: ['イドリス・ヴェイル', '素潜りの達人。海より無口。'], kilic: ['ロルカン・ヴェイ', 'フェンシング王者。必ず自慢する。'], yengec: ['ナナ・ブルク', '漁船で五十年。ブレーキは知らない。'] },
   lines: {
     marti: { start: ['いい風ね！', '郵便機、発進！'], pass: ['お先に！', '手を振ってね！'], clash: ['がんばって、カモメちゃん！', '今度は負けない！'], win: ['さあ、飛ぶよ！', '速達です！'], lose: ['塗装がー！', 'ひどい！'], fall: ['低すぎる、低すぎる！'], final: ['あと一周。深呼吸。'], first: ['雨の前に帰れたわ。'], last: ['次の潮は私のもの。'] },

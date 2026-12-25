@@ -84,7 +84,7 @@ export function buildRoad(track, p) {
   const tex = deckTextures(p), deck = new THREE.MeshStandardNodeMaterial({ map: tex.col, roughness: p.rough, metalness: 0.05 });
   if (wet || p.rough < 0.3) deck.roughnessNode = Fn(() => { const n = mx_noise_float(positionWorld.xz.mul(0.16)).mul(0.5).add(0.5); return mix(float(p.rough * 0.35), float(p.rough * 1.9), smoothstep(0.35, 0.6, n)); })();
   const top = []; for (let i = 0; i <= 8; i++) top.push([-hw + 2 * hw * i / 8, 0]);
-  add(extrude(track, top, solid), deck);
+  add(extrude(track, top, solid), deck).userData.ink = 0.42;
   const hull = new THREE.MeshStandardNodeMaterial({ color: p.seam, roughness: 0.7, metalness: 0.2, side: THREE.DoubleSide });
   add(extrude(track, [[hw, 0], [hw + 0.75, -0.55], [hw * 0.5, -2.3], [-hw * 0.5, -2.3], [-hw - 0.75, -0.55], [-hw, 0]], solid), hull);
   // uç kapakları (boşluk ağızları)
@@ -149,7 +149,7 @@ export function tunnelParts(track) {
 function tunnel(track, p, z) {
   const g = new THREE.Group(), { a, b } = tunnelParts(track), add = (geo, mat, o = {}) => { const m = new THREE.Mesh(geo, mat); Object.assign(m, o); g.add(m); return m; };
   const shell = new THREE.MeshStandardNodeMaterial({ roughness: 0.7, side: THREE.DoubleSide }), v = uv().y; shell.colorNode = mix(vec3(0.05, 0.055, 0.12), vec3(0.11, 0.12, 0.26), step(0.5, fract(v.mul(4)))); shell.emissiveNode = vec3(0.35, 1.5, 1.25).mul(smoothstep(0.06, 0.0, abs(fract(uv().x.mul(6)).sub(0.5)))).mul(smoothstep(0.75, 1, fract(v.mul(0.75).sub(U.time.mul(1.7))))).mul(1.4);
-  add(extrude(track, archProfile(track, 0.25), [[z.s0, a + 2], [b - 2, z.s1]], { ramp: false }), shell);
+  add(extrude(track, archProfile(track, 0.25), [[z.s0, a + 2], [b - 2, z.s1]], { ramp: false }), shell, { userData: { ink: 0.5 } });
   const glass = new THREE.MeshStandardNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.05, metalness: 0.2 }); glass.colorNode = vec3(0.05, 0.2, 0.24); const seam = smoothstep(0.012, 0.004, abs(fract(uv().x.mul(5)).sub(0.5)));
   const caust = mx_noise_float(vec3(positionWorld.xz.mul(0.22), U.time.mul(0.6))).abs(), cz = smoothstep(0.09, 0, caust); glass.emissiveNode = vec3(0.1, 0.42, 0.4).mul(cz).mul(0.35).add(vec3(0.05, 0.22, 0.24).mul(seam)); glass.opacityNode = max(seam.mul(0.8), cz.mul(0.16).add(0.1));
   add(extrude(track, archProfile(track), [[a, b]], { ramp: false }), glass, { renderOrder: 3 });

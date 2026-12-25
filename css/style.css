@@ -176,3 +176,47 @@ body.touching.carded #map,body.touching.locked .bl{opacity:0}
 body.touching .clash{top:4cqh}body.touching .clash p{font-size:clamp(28px,9cqh,44px)}body.touching .tug{height:18px}
 #result .panel{gap:12px}#result h2{font-size:clamp(40px,8.5vh,78px)}#result td,#result th{padding-block:5px}
 @media(max-height:720px) and (min-height:561px){.podium{grid-template-columns:84px 1fr}.podium svg{width:84px}#result .panel{gap:9px;padding:14px 18px}#result .go{min-height:50px}}
+
+/* ---------- Çizgi roman giydirmesi ---------- */
+:root{--black:#140d22;--line:4px solid var(--black);--dots:radial-gradient(circle at 50% 50%,rgba(20,13,34,.55) 0 24%,transparent 27%) 0 0/9px 9px}
+button{border:3px solid var(--black)}
+.go{border:0;-webkit-clip-path:none;clip-path:none;transform:skewX(-9deg);border:var(--line);box-shadow:6px 6px 0 var(--black);padding-right:28px}
+.go:active{transform:skewX(-9deg) translate(4px,4px);box-shadow:2px 2px 0 var(--black)}
+.go:focus-visible{outline:4px solid var(--red);outline-offset:0}
+.panel,.sheet>div{border:5px solid var(--black);background:var(--dots),linear-gradient(160deg,#20408c,#152a63 60%);box-shadow:9px 9px 0 rgba(20,13,34,.55)}
+#setup .panel{border-width:0 0 0 7px;box-shadow:none}
+.seg button,.tracks button{background:#0f1f4d}.seg{gap:0}.seg button+button{border-left:0}
+[aria-pressed=true]{background:var(--yellow)!important;color:var(--black)}
+th,td{border-bottom-color:rgba(20,13,34,.7)}
+h2,legend,#sub,.craft .name{-webkit-text-stroke:.14em var(--black);paint-order:stroke fill}
+legend{color:var(--yellow)}
+#logo{-webkit-text-stroke:.075em var(--black);paint-order:stroke fill;text-shadow:.03em .035em 0 var(--red),.06em .07em 0 var(--black)}
+.hud{text-shadow:none}
+.hud .place,.hud .lap,.hud .tr,.hud .kmh,.hud .msg,.hud .clash p{-webkit-text-stroke:.13em var(--black);paint-order:stroke fill;text-shadow:.05em .06em 0 var(--black)}
+.hud .kmh small,.hud .place small{-webkit-text-stroke:.24em var(--black)}
+.meterlab{-webkit-text-stroke:4px var(--black);paint-order:stroke fill}
+.meter{background:var(--black);outline:4px solid var(--black)}.tug{outline:5px solid var(--black);height:30px}
+.craft .bars,.craft .pick,.craft .face{border:4px solid var(--black);background:#152a63}.craft .face svg{border-right:4px solid var(--black)}
+.podium svg{border:4px solid var(--black)}
+#start p{background:var(--bone);color:var(--black);border:var(--line)}
+.gauge{outline:4px solid var(--black)}.lights canvas{border:4px solid var(--black)}
+/* pilot: eğik çizgi roman karesi + konuşma balonu */
+.pilot .pic,.pilot.right .pic{clip-path:none;border:5px solid var(--black);border-left:0;transform:skewX(-7deg);box-shadow:7px 7px 0 var(--black);width:calc(var(--w)*1.02)}
+.pilot.right .pic{border:5px solid var(--black);border-right:0;transform:skewX(7deg);box-shadow:-7px 7px 0 var(--black)}
+.pilot .pic svg{transform:skewX(7deg) scale(1.14);margin-top:0}.pilot.right .pic svg{transform:skewX(-7deg) scale(1.14)}
+.pilot.push svg{animation:none}.pilot.push .pic{animation:strain .08s linear infinite alternate}.pilot.right.push .pic{animation-name:strainR}
+@keyframes strain{from{transform:skewX(-7deg) translate(-2px,2px)}to{transform:skewX(-7deg) translate(3px,-2px)}}
+@keyframes strainR{from{transform:skewX(7deg) translate(2px,2px)}to{transform:skewX(7deg) translate(-3px,-2px)}}
+.pilot p{position:relative;background:#fffdf2;color:var(--black);border:4px solid var(--black);border-radius:22px;padding:10px 18px 11px;margin:0 0 26% 6px}
+.pilot b{color:var(--red)}
+.pilot p::before{content:"";position:absolute;left:-19px;bottom:16px;width:22px;height:18px;background:var(--black);clip-path:polygon(0 100%,100% 0,100% 80%)}
+.pilot p::after{content:"";position:absolute;left:-9px;bottom:20px;width:17px;height:12px;background:#fffdf2;clip-path:polygon(0 100%,100% 0,100% 80%)}
+.pilot.right p{margin:0 6px 26% 0}.pilot.right p::before{left:auto;right:-19px;transform:scaleX(-1)}.pilot.right p::after{left:auto;right:-9px;transform:scaleX(-1)}
+/* ses efekti yazıları */
+.hud .sfx{left:50%;top:58cqh;font-size:clamp(54px,min(21cqh,17cqw),190px);line-height:.8;letter-spacing:-.03em;color:var(--yellow);-webkit-text-stroke:.16em var(--black);paint-order:stroke fill;text-shadow:.05em .06em 0 var(--red),.09em .11em 0 var(--black);opacity:0;white-space:nowrap}
+.hud .sfx.go2{animation:sfx .72s cubic-bezier(.1,1.4,.3,1) both}
+@keyframes sfx{0%{opacity:1;transform:translate(-50%,-50%) translate(var(--x),var(--y)) rotate(var(--a)) scale(2.1)}16%{transform:translate(-50%,-50%) translate(var(--x),var(--y)) rotate(var(--a)) scale(.92)}26%,70%{opacity:1;transform:translate(-50%,-50%) translate(var(--x),var(--y)) rotate(var(--a)) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) translate(var(--x),var(--y)) rotate(var(--a)) scale(1.12)}}
+:lang(ja) .hud .sfx{font-size:clamp(46px,min(18cqh,14cqw),160px)}
+@media(prefers-reduced-motion:reduce){.hud .sfx.go2{animation-name:fade}}
+
+.two .hud .pilot{top:33cqh}

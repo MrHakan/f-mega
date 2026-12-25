@@ -6,33 +6,33 @@ import { smoothstep } from './tsl-util.js';
 const C = (h) => new THREE.Color(h);
 export const PALETTES = {
   fener: {
-    zenith: '#1c6fb4', mid: '#69bcd6', horizon: '#ffd9a0', sun: '#fff0cf', sunDir: [-0.62, 0.42, -0.66], deep: '#04505f', shallow: '#1fb7a8',
-    wave: 0.55, cloud: 0.42, cloudCol: '#fff3e0', aurora: 0, stars: 0, fog: 0.00052, fill: 0.55, sunI: 4.2, env: 0.62, exposure: 0.92,
-    planks: true, deck: '#c98a4b', deck2: '#a8662f', seam: '#5d3a20', mark: '#fff6e2', kerb: ['#fbf8ef', '#1546a0'], glow: '#ffe6a6', glowI: 0.9, rough: 0.62, rock: '#8d7a68', cap: '#6f9a4a', weather: 'mote', lamp: 1.2,
+    zenith: '#0f8f9e', mid: '#4fd0bd', horizon: '#ffd23f', sun: '#fff0cf', sunDir: [-0.62, 0.42, -0.66], deep: '#2b1f7a', shallow: '#3f6be0',
+    wave: 0.55, cloud: 0.42, cloudCol: '#fff6d8', aurora: 0, stars: 0, fog: 0.00052, fill: 0.55, sunI: 4.6, env: 0.6, exposure: 0.92,
+    planks: true, deck: '#e8823a', deck2: '#c9612a', seam: '#4a1f2e', mark: '#fff6e2', kerb: ['#fbf8ef', '#1546a0'], glow: '#ffe6a6', glowI: 0.9, rough: 0.62, rock: '#b56a8a', cap: '#f2c230', weather: 'mote', lamp: 1.2,
   },
   burun: {
-    zenith: '#0e1f2c', mid: '#27424f', horizon: '#71867c', sun: '#d8dcae', sunDir: [0.75, 0.22, 0.3], deep: '#05232c', shallow: '#2b7f7d',
-    wave: 2.3, cloud: 1, cloudCol: '#5f7580', aurora: 0, stars: 0, fog: 0.00105, fill: 1.5, sunI: 0.9, env: 0.95, exposure: 1.1,
-    deck: '#3c7480', deck2: '#2d6470', seam: '#143640', mark: '#ffc917', kerb: ['#ffc917', '#14181f'], glow: '#ffc24a', glowI: 2.2, rough: 0.34, rock: '#69767a', cap: '#5a7a62', weather: 'rain', lamp: 3.6,
+    zenith: '#0a4a3c', mid: '#3f9a4c', horizon: '#e6dc4a', sun: '#d8dcae', sunDir: [0.75, 0.22, 0.3], deep: '#1a0f45', shallow: '#6b3fc0',
+    wave: 2.3, cloud: 1, cloudCol: '#2f6b58', aurora: 0, stars: 0, fog: 0.0009, fill: 1.5, sunI: 1.7, env: 0.95, exposure: 1.1,
+    deck: '#7a4fa8', deck2: '#653d92', seam: '#22103f', mark: '#ffc917', kerb: ['#ffc917', '#14181f'], glow: '#ffc24a', glowI: 2.2, rough: 0.34, rock: '#3f8f86', cap: '#c9d94a', weather: 'rain', lamp: 3.6,
   },
   kutup: {
-    zenith: '#040a26', mid: '#132a66', horizon: '#6f8fc4', sun: '#cfe0ff', sunDir: [-0.35, 0.5, -0.6], deep: '#04122e', shallow: '#2a6f9c',
-    wave: 0.8, cloud: 0.16, cloudCol: '#24407e', aurora: 1, stars: 1, fog: 0.0006, fill: 0.7, sunI: 1.3, env: 1.05, exposure: 1.1,
-    deck: '#a9cfe2', deck2: '#8fbbd4', seam: '#4b7fa6', mark: '#6a2fb5', kerb: ['#fbf8ef', '#6a2fb5'], glow: '#9ffcf0', glowI: 2, rough: 0.3, rock: '#cfe6f2', cap: '#ffffff', weather: 'snow', lamp: 4.5,
+    zenith: '#3a0a78', mid: '#d13a86', horizon: '#ffc2a0', sun: '#cfe0ff', sunDir: [-0.35, 0.5, -0.6], deep: '#0a2a6b', shallow: '#28b0c9',
+    wave: 0.8, cloud: 0.16, cloudCol: '#ff8fb0', aurora: 1, stars: 1, fog: 0.0006, fill: 0.7, sunI: 1.9, env: 1.05, exposure: 1.1,
+    deck: '#8fe0e6', deck2: '#6fc9d6', seam: '#1f4a8f', mark: '#6a2fb5', kerb: ['#fbf8ef', '#6a2fb5'], glow: '#9ffcf0', glowI: 2, rough: 0.3, rock: '#cfe6f2', cap: '#ffffff', weather: 'snow', lamp: 4.5,
   },
   derin: {
-    zenith: '#05070f', mid: '#111d30', horizon: '#35566a', sun: '#c9e8e0', sunDir: [-0.7, 0.34, 0.42], deep: '#010d13', shallow: '#0d6e63', night: true,
-    wave: 1.1, cloud: 0.62, cloudCol: '#25374a', aurora: 0, stars: 0.8, fog: 0.0009, fill: 0.9, sunI: 0.9, env: 0.95, exposure: 1.18, under: '#032a33',
-    deck: '#4a4d86', deck2: '#3c3f74', seam: '#1c1e40', mark: '#7dffe0', kerb: ['#fbf8ef', '#3a2f7a'], glow: '#7dffe0', glowI: 1.7, rough: 0.34, rock: '#59607a', cap: '#3d6a66', weather: 'rain', lamp: 3.4,
+    zenith: '#0a1250', mid: '#1f5a9a', horizon: '#ff7a9a', sun: '#c9e8e0', sunDir: [-0.7, 0.34, 0.42], deep: '#021a2e', shallow: '#0f9a86', night: true,
+    wave: 1.1, cloud: 0.62, cloudCol: '#3a2f86', aurora: 0, stars: 0.8, fog: 0.0009, fill: 0.9, sunI: 1.4, env: 0.95, exposure: 1.18, under: '#053c48',
+    deck: '#5a5fc0', deck2: '#484ca8', seam: '#1a1650', mark: '#7dffe0', kerb: ['#fbf8ef', '#3a2f7a'], glow: '#7dffe0', glowI: 1.7, rough: 0.34, rock: '#59607a', cap: '#3d6a66', weather: 'rain', lamp: 3.4,
   },
 };
 
 /** Son turda ulaşılan hava: aradaki her şey bunlara doğru kayar */
 const STORM = {
-  fener: { zenith: '#223c58', mid: '#76858a', horizon: '#dd9450', deep: '#0a3642', shallow: '#2a847e', cloudCol: '#8d7565', wave: 1.7, cloud: 0.86, fog: 0.00095, sunI: 2.3, env: 0.52, fill: 0.5 },
-  burun: { zenith: '#070d15', mid: '#152530', horizon: '#48574f', cloudCol: '#36434a', wave: 3.2, cloud: 1, fog: 0.0014, sunI: 0.55, env: 0.8, fill: 1.35 },
-  kutup: { zenith: '#0b0322', mid: '#30145c', horizon: '#80589e', cloudCol: '#3a2466', wave: 1.7, cloud: 0.34, fog: 0.00115, aurora: 1.75, sunI: 1, env: 1, fill: 0.62 },
-  derin: { zenith: '#020308', mid: '#0a141f', horizon: '#1e3843', cloudCol: '#16212b', wave: 1.9, cloud: 0.96, fog: 0.0013, sunI: 0.5, env: 0.8, fill: 0.78 },
+  fener: { zenith: '#4a1550', mid: '#d1472e', horizon: '#ffb020', deep: '#1a1050', shallow: '#4a3fb0', cloudCol: '#7a2a4a', wave: 1.7, cloud: 0.86, fog: 0.00095, sunI: 3, env: 0.55, fill: 0.55 },
+  burun: { zenith: '#061a2e', mid: '#0f5a52', horizon: '#b8c93a', cloudCol: '#123c44', deep: '#0c0630', shallow: '#4a2a9a', wave: 3.2, cloud: 1, fog: 0.0012, sunI: 0.9, env: 0.85, fill: 1.45 },
+  kutup: { zenith: '#12033a', mid: '#6a1a9a', horizon: '#ff6a5a', cloudCol: '#a02a7a', wave: 1.7, cloud: 0.4, fog: 0.00115, aurora: 1.75, sunI: 1.3, env: 1, fill: 0.7 },
+  derin: { zenith: '#04041a', mid: '#2a1a5a', horizon: '#c93a5a', cloudCol: '#1f1a4a', wave: 1.9, cloud: 0.96, fog: 0.0013, sunI: 0.7, env: 0.8, fill: 0.85 },
 };
 const cx = new THREE.Color();
 /** k: 0..1 gerilim. Gökyüzü/deniz uniform'larını kaydırır, sahnenin kullanacağı değerleri döndürür. */

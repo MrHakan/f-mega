@@ -25,7 +25,7 @@ export class Particles {
       vp.xy.addAssign(off.mul(alive)); return cameraProjectionMatrix.mul(vp);
     })();
     const vk = varying(k), vl = varying(line), vc = varying(C.xyz), va = varying(alive);
-    m.fragmentNode = Fn(() => { const q = length(uv().sub(0.5)).mul(2), soft = smoothstep(1, 0, q).pow(1.5).mul(vk.oneMinus()).mul(0.42), hot = smoothstep(1, 0.3, uv().x.sub(0.5).abs().mul(2)).mul(vk.oneMinus()); return mix(vec4(vc.mul(soft), soft), vec4(vc.mul(hot), hot.mul(0.2)), vl).mul(va); })();
+    m.outputNode = Fn(() => { const q = length(uv().sub(0.5)).mul(2), soft = smoothstep(1, 0, q).pow(1.5).mul(vk.oneMinus()).mul(0.42), hot = smoothstep(1, 0.3, uv().x.sub(0.5).abs().mul(2)).mul(vk.oneMinus()); return mix(vec4(vc.mul(soft), soft), vec4(vc.mul(hot), hot.mul(0.2)), vl).mul(va); })();
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 8;
   }
   emit(p, v, life, size, col) { const i = this.i; this.i = (i + 1) % this.cap; this.a.p.array.set([p.x, p.y, p.z, U.time.value], i * 4); this.a.v.array.set([v.x, v.y, v.z, life], i * 4); this.a.c.array.set([col[0], col[1], col[2], size], i * 4); this.dirty = true; }
@@ -46,7 +46,7 @@ export function makeWeather(kind, q) {
   })();
   const spd = clamp(length(cv).div(90), 0, 1);
   const col = { rain: vec3(0.55, 0.68, 0.74), snow: vec3(0.9, 0.95, 1), mote: vec3(1, 0.96, 0.85) }[kind], al = { rain: spd.mul(0.1).add(0.3), snow: spd.mul(0.2).add(0.45), mote: spd.pow(2).mul(0.5) }[kind];
-  m.fragmentNode = Fn(() => { const e = smoothstep(1, 0.2, uv().x.sub(0.5).abs().mul(2)).mul(smoothstep(0, 0.3, uv().y)).mul(smoothstep(1, 0.7, uv().y)); return vec4(col.mul(e).mul(al).mul(amt), 1); })();
+  m.outputNode = Fn(() => { const e = smoothstep(1, 0.2, uv().x.sub(0.5).abs().mul(2)).mul(smoothstep(0, 0.3, uv().y)).mul(smoothstep(1, 0.7, uv().y)); return vec4(col.mul(e).mul(al).mul(amt), 1); })();
   m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneFactor;
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 9; mesh.amount = (k) => { amt.value = k; }; mesh.track = (c, v) => { cam.value.copy(c); cv.value.copy(v); }; return mesh;
 }

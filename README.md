@@ -1,6 +1,6 @@
 # F-MINI: Storm Duel
 
-One-on-one race car duels on roads built above (and under) a stormy sea. Runs in the browser with WebGPU and falls back to WebGL2.
+One-on-one race car duels on roads built above (and under) a stormy sea. Drawn like an inked comic, in real time. Runs in the browser with WebGPU and falls back to WebGL2.
 English and Japanese. An original game: every car, track, picture, sound and tune here is made in code for it.
 
 - **Modes:** duel against the computer, two players on one keyboard (split screen), time trial with a ghost
@@ -54,7 +54,7 @@ URL options: `?lang=en|ja`, `?webgl` (force WebGL2), `?gfx=high|balanced|light` 
 | `js/track.js` | track shapes and features |
 | `js/sim.js` | driving physics, computer drivers, race rules |
 | `js/road.js`, `js/world.js`, `js/sky.js`, `js/crafts.js`, `js/fx.js` | road, scenery, sky and sea, cars, effects |
-| `js/engine.js` | renderer, split screen, bloom, motion blur |
+| `js/engine.js`, `js/ink.js` | renderer, split screen, and the comic look: contour lines, hatching, flat tones, impact frames |
 | `js/pilots.js` | the four pilots, drawn as SVG |
 | `js/audio.js` | synthesised engine, effects and the 7/8 music |
 

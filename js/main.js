@@ -13,11 +13,12 @@ import { Audio } from './audio.js';
 import { Input } from './input.js';
 import { flagCanvas, plain } from './flags.js';
 import { PILOTS, portrait } from './pilots.js';
+import { inkify } from './ink.js';
 
 const $ = (id) => document.getElementById(id), body = document.body, Q = new URLSearchParams(location.search);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('fmini.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('fmini.' + k, JSON.stringify(v)); } catch {} } };
 const coarse = matchMedia('(pointer:coarse)').matches;
-const opt = { quality: coarse ? 'balanced' : 'high', music: 0.6, sfx: 0.8, cine: true, chat: true, calm: matchMedia('(prefers-reduced-motion:reduce)').matches, ...store.get('opt', {}) };
+const opt = { quality: coarse ? 'balanced' : 'high', music: 0.6, sfx: 0.8, cine: true, chat: true, ink: true, calm: matchMedia('(prefers-reduced-motion:reduce)').matches, ...store.get('opt', {}) };
 if (LANGS[Q.get('lang')]) opt.lang = Q.get('lang'); if (!LANGS[opt.lang]) opt.lang = (navigator.language || 'en').startsWith('ja') ? 'ja' : 'en'; let relabel = () => {};
 if (QUALITY[Q.get('gfx')]) opt.quality = Q.get('gfx');
 const pick = { mode: 'duel', track: 'fener', level: 'kaptan', craft: ['marti', 'vatoz'], ...store.get('pick', {}) };
@@ -38,6 +39,7 @@ function loadTrack(id) {
   const parts_ = tunnelParts(track); sea = makeSea(eng.q.detail, parts_?.holes, track.hw + 1.5); scene.add(sea);
   const weather = makeWeather(pal.weather, eng.q.weather); scene.add(weather); stage = { root, world, weather, leaks: road.userData.leaks || [], rain: null };
   if (id === 'fener') { stage.rain = makeWeather('rain', eng.q.weather); stage.rain.visible = false; scene.add(stage.rain); }
+  sea.userData.ink = 0.12; for (const o of [root, sea, weather, stage.rain]) if (o) inkify(o, 0.85);
   tens = 0; mood = setMood(id, 0);
   sun.color.set(pal.sun); sun.intensity = pal.sunI; scene.environmentIntensity = pal.env; fill.intensity = pal.fill; eng.r.toneMappingExposure = pal.exposure; scene.fog.color.set(pal.horizon); scene.fog.density = pal.fog;
   const old = scene.environment; scene.environment = pmrem.fromScene(envScene, 0, 0.1, 100).texture; old?.dispose();
@@ -59,7 +61,7 @@ function tension(dt) {
     if (inT) for (const [k, l] of stage.leaks.entries()) {
       const d = track.wrap(l.s - s), key = k + ':' + race.lap(r) + ':' + i; if (tens < l.thr) continue;
       if (l.wet && d < 80 && Math.random() < dt * 26) { toWorld(track, l.s, l.x, l.y, v1); const f = track.frame(l.s), n = 8 + Math.random() * 6; v2.set(...f.r).multiplyScalar(l.nx * n + (Math.random() - 0.5) * 5).add(v3.set(...f.u).multiplyScalar(l.ny * n)).add(v3.set(...f.t).multiplyScalar((Math.random() - 0.5) * 6)); parts.emit(v1, v2, 0.7, 0.05, [0.7, 1.3, 1.35]); }
-      if (d < 34 && k % 13 === 5 && !breaches.has(key)) { breaches.add(key); audio.sfxPlay('crack'); shakeAll = Math.max(shakeAll, 0.55 + tens * 0.4); rigs[i].kick = Math.max(rigs[i].kick || 0, 0.8); toWorld(track, l.s, l.x, l.y, v1); const f = track.frame(l.s); for (let j = 0; j < 46; j++) { v2.set(...f.r).multiplyScalar(l.nx * (6 + Math.random() * 14) + (Math.random() - 0.5) * 12).add(v3.set(...f.u).multiplyScalar(l.ny * (4 + Math.random() * 12))).add(v3.set(...f.t).multiplyScalar((Math.random() - 0.3) * 40)); parts.emit(v1, v2, 0.9, 0.05 + Math.random() * 0.05, [0.9, 1.7, 1.75]); } }
+      if (d < 34 && k % 13 === 5 && !breaches.has(key)) { breaches.add(key); audio.sfxPlay('crack'); wham(i, 'crack', Math.sign(l.x) * 18, -26, '#7ff3ff'); impact(i, 0, 0.3); shakeAll = Math.max(shakeAll, 0.55 + tens * 0.4); rigs[i].kick = Math.max(rigs[i].kick || 0, 0.8); toWorld(track, l.s, l.x, l.y, v1); const f = track.frame(l.s); for (let j = 0; j < 46; j++) { v2.set(...f.r).multiplyScalar(l.nx * (6 + Math.random() * 14) + (Math.random() - 0.5) * 12).add(v3.set(...f.u).multiplyScalar(l.ny * (4 + Math.random() * 12))).add(v3.set(...f.t).multiplyScalar((Math.random() - 0.3) * 40)); parts.emit(v1, v2, 0.9, 0.05 + Math.random() * 0.05, [0.9, 1.7, 1.75]); } }
     }
     if (!i && inT && (omen -= dt) < 0) { omen = 6 + Math.random() * 6; audio.sfxPlay(tens > 0.4 ? 'creak' : 'whale'); if (tens > 0.4) shakeAll = Math.max(shakeAll, 0.3); }
   }
@@ -79,7 +81,7 @@ function setCraft(slot, id, holo = false) {
   const g = buildCraft(id); g.matrixAutoUpdate = false;
   if (holo) { const m = new THREE.MeshBasicNodeMaterial({ color: '#7fd8ff', transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending }); g.traverse((o) => { if (o.isMesh) { o.material = m; o.castShadow = false; } }); }
   else scene.add(g.userData.shadow);
-  const trails = holo ? [] : g.userData.tips.map(() => new Trail(JET[id])); if (!holo) for (const s of [-1, 1]) trails.push(Object.assign(new Trail('#000', 60, { width: 0.26, dark: true }), { wheel: s })); trails.forEach((t) => scene.add(t.mesh)); scene.add(g); return (slots[slot] = { id, g, trails, spin: 0, roll: 0, pitch: 0, bob: slot * 2 });
+  const trails = holo ? [] : g.userData.tips.map(() => new Trail(JET[id])); if (!holo) for (const s of [-1, 1]) trails.push(Object.assign(new Trail('#000', 60, { width: 0.26, dark: true }), { wheel: s })); trails.forEach((t) => { scene.add(t.mesh); inkify(t.mesh); }); scene.add(g); inkify(g); inkify(g.userData.shadow); return (slots[slot] = { id, g, trails, spin: 0, roll: 0, pitch: 0, bob: slot * 2 });
 }
 function showCrafts(n) { slots.forEach((c, i) => { if (!c) return; const v = i === 2 ? !!ghost : i < n; c.g.visible = v; c.g.userData.shadow.visible = v; c.trails.forEach((t) => (t.mesh.visible = v)); }); }
 
@@ -124,9 +126,11 @@ function chase(i, r, dt) {
 }
 /* ---------- yönetmen: sinematik planlar ve ağır çekim ---------- */
 let ts = 1, slowTo = 1, slowT = 0, real = 0, sdt = 0, passRest = 0, ahead = null; const plans = [null, null], keep = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
+/** Darbe karesi (tek kısa iki renkli kare) ve odak çizgileri */
+function impact(i, hit, focus) { if (opt.calm || !opt.ink) return; const s = i ? 'B' : 'A'; if (hit) eng.fx['hit' + s].value = 1; eng.fx['focus' + s].value = Math.max(eng.fx['focus' + s].value, focus); }
 function slowmo(k, sec) { if (opt.cine) { slowTo = k; slowT = sec; if (ts > 0.8) audio.sfxPlay('slowin'); } }
 function cut(i, name, sec, o = {}) { if (opt.cine) plans[i] = { name, t: 0, sec, ...o }; }
-function resetDirector() { ts = slowTo = 1; slowT = passRest = 0; ahead = null; chatRest = 0; tens = 0; omen = 4; breaches.clear(); if (track) mood = setMood(track.def.id, 0); eng.fx.wetA.value = eng.fx.wetB.value = eng.fx.mood.value = 0; cards.forEach((c) => c.classList.remove('on')); audio.tension(0); plans[0] = plans[1] = null; eng.fx.lineA.value = eng.fx.lineB.value = 0; body.classList.remove('cine'); rings.slots.forEach((s) => (s.t = 9)); audio.slow(1); }
+function resetDirector() { ts = slowTo = 1; slowT = passRest = 0; ahead = null; chatRest = 0; tens = 0; omen = 4; breaches.clear(); if (track) mood = setMood(track.def.id, 0); eng.fx.wetA.value = eng.fx.wetB.value = eng.fx.mood.value = 0; cards.forEach((c) => c.classList.remove('on')); audio.tension(0); plans[0] = plans[1] = null; eng.fx.lineA.value = eng.fx.lineB.value = 0; body.classList.remove('cine'); rings.slots.forEach((s) => (s.t = 9)); for (const n of ['hitA', 'hitB', 'focusA', 'focusB']) eng.fx[n].value = 0; audio.slow(1); }
 /** Kamera pist uzayında (s, x, y); hedef (ts, tx, ty). Tünelde kabuğun içinde kalır. */
 function shoot(c, s, x, y, s2, x2, y2, fov) {
   if (track.zone('tunnel', s)) { x = clamp(x, -track.hw + 1, track.hw - 1); y = Math.min(y, 6.5); }
@@ -185,28 +189,31 @@ function burst(r, n, x, y, spd, life, size, col, spread = 1) {
   const f = track.frame(r.dist); toWorld(track, r.dist, r.x + x, r.y + y, v1);
   for (let i = 0; i < n; i++) { const a = (Math.random() - 0.5) * spread, b = Math.random() * spread, s = spd * (0.4 + Math.random()); v2.set(...f.t).multiplyScalar(r.v * (0.35 + Math.random() * 0.4)).add(v3.set(...f.u).multiplyScalar(b * s)).add(v3.set(...f.r).multiplyScalar(a * s - Math.sign(x) * s * 0.4)); parts.emit(v1, v2, life * (0.5 + Math.random()), size * (0.6 + Math.random() * 0.8), col); }
 }
+let sfxAt = [-9, -9];
+/** Çizgi roman ses efekti: ekranda patlayan yazı */
+function wham(i, key, x = 0, y = 0, col = '') { const e = huds[i]?.sfx; if (!e || !opt.ink || real - sfxAt[i] < 0.35) return; sfxAt[i] = real; e.textContent = T('sfxw.' + key); e.style.color = col; e.style.setProperty('--x', x + 'cqw'); e.style.setProperty('--y', y + 'cqh'); e.style.setProperty('--a', (Math.random() * 10 - 11) + 'deg'); e.className = 'sfx'; void e.offsetWidth; e.classList.add('go2'); }
 function say(i, t, cls = '') { const m = huds[i]?.msg; if (!m) return; m.textContent = t; m.className = 'msg ' + cls; void m.offsetWidth; m.classList.add('show'); }
 function events(r, i, human) {
   const duel = race.racers.length > 1, say2 = (look, key, sec, prio) => talk(i, look, key, sec, prio);
   const g = rigs[i], P = (n, k) => human && audio.sfxPlay(n, k), kick = (k) => { if (human) g.kick = Math.min(1.4, Math.max(g.kick || 0, k)); };
   for (const e of r.events) switch (e.type) {
     case 'launch': P(['stall', 'gust', 'perfect'][e.q]); if (human) say(i, T('launch')[e.q], ['bad', '', 'warn'][e.q]); if (e.q === 2) { kick(0.9); if (human) g.punch = 9; ring(r, 0.8, 6, 0.5, '#ffd76a'); burst(r, 40, 0, 0.2, 14, 1, 1.1, MIST, 2.4); } break;
-    case 'boost': P('boost'); kick(0.8); if (human) g.punch = 9; ring(r, 0.8, 5, 0.42, '#8fe9ff'); burst(r, 18, 0, 0.4, 14, 0.7, 0.9, MIST, 2.2); break;
+    case 'boost': P('boost'); if (human) { impact(i, 0, 0.45); wham(i, 'boost', 17, -4, '#7ff3ff'); } kick(0.8); if (human) g.punch = 9; ring(r, 0.8, 5, 0.42, '#8fe9ff'); burst(r, 18, 0, 0.4, 14, 0.7, 0.9, MIST, 2.2); break;
     case 'gust': P('gust'); kick(0.35); break;
     case 'charge': P('charge'); kick(0.6); if (human) say(i, T('charge'), 'warn'); burst(r, 40, 0, 0.6, 24, 0.7, 0.05, [1, 2.4, 4.4], 2.4); break;
-    case 'clash': { say2('push', 'clash', 3.4, 3); P('lock'); kick(1); ring(r, 0.6, 3.2, 0.35, '#ffb35c'); const o = race.clash?.l === r ? race.clash.r : race.clash?.l; if (human && o) { cut(i, 'wheels', 0.62, { o, side: e.side }); slowmo(0.26, 0.6); } burst(r, 46, e.side * 1.7, 0.6, 20, 0.7, 0.05, HOT, 2.4); break; }
+    case 'clash': { say2('push', 'clash', 3.4, 3); P('lock'); kick(1); ring(r, 0.6, 3.2, 0.35, '#ffb35c'); const o = race.clash?.l === r ? race.clash.r : race.clash?.l; if (human && o) { impact(i, 1, 1); wham(i, 'lock', 0, 12); cut(i, 'wheels', 0.62, { o, side: e.side }); slowmo(0.26, 0.6); } burst(r, 46, e.side * 1.7, 0.6, 20, 0.7, 0.05, HOT, 2.4); break; }
     case 'shove': P('shove'); kick(0.45); burst(r, 7, e.side * 1.7, 0.5, 20, 0.45, 0.045, HOT, 2); break;
     case 'grind': burst(r, 5, e.side * 1.7, 0.35, 17, 0.55, 0.04, HOT, 1.8); burst(r, 1, e.side * 1.7, 0.2, 6, 0.6, 0.7, [0.6, 0.62, 0.66], 1); break;
-    case 'clashEnd': if (e.won !== null) say2(e.won ? 'win' : 'lose', e.won ? 'win' : 'lose', 2, 4); if (human) say(i, T(e.won === null ? 'even' : e.won ? 'broke' : 'shoved'), e.won === false ? 'bad' : 'warn'); P(e.won === null ? 'bump' : 'smash', 20); kick(1.3); if (human) { g.punch = e.won ? 10 : 4; g.reset = false; slowmo(0.34, 0.42); } ring(r, 0.8, e.won ? 7 : 4, 0.5, e.won ? '#ffd76a' : '#ff7a4a'); burst(r, 60, e.side * 1.7, 0.6, 26, 0.9, 0.055, HOT, 2.8); break;
-    case 'zap': say2('lose', 'lose', 1.8, 2); P('wreck'); kick(1.4); if (human) say(i, T('zap'), 'bad'); burst(r, 60, 0, 0.8, 30, 0.8, 0.05, [1.4, 2.6, 5], 3); break;
+    case 'clashEnd': if (e.won !== null) say2(e.won ? 'win' : 'lose', e.won ? 'win' : 'lose', 2, 4); if (human) say(i, T(e.won === null ? 'even' : e.won ? 'broke' : 'shoved'), e.won === false ? 'bad' : 'warn'); P(e.won === null ? 'bump' : 'smash', 20); kick(1.3); if (human) { impact(i, e.won !== null, 0.95); if (e.won !== null) wham(i, 'smash', e.side * 14, 4, e.won ? '' : '#ff5a3c'); g.punch = e.won ? 10 : 4; g.reset = false; slowmo(0.34, 0.42); } ring(r, 0.8, e.won ? 7 : 4, 0.5, e.won ? '#ffd76a' : '#ff7a4a'); burst(r, 60, e.side * 1.7, 0.6, 26, 0.9, 0.055, HOT, 2.8); break;
+    case 'zap': say2('lose', 'lose', 1.8, 2); if (human) { impact(i, 1, 0.8); wham(i, 'zap', 0, 6, '#7ff3ff'); } P('wreck'); kick(1.4); if (human) say(i, T('zap'), 'bad'); burst(r, 60, 0, 0.8, 30, 0.8, 0.05, [1.4, 2.6, 5], 3); break;
     case 'dash': P('dash'); burst(r, 10, -e.dir * 1.6, 0.4, 16, 0.4, 0.6, MIST, 1.2); break;
     case 'bump': P('bump', e.hit); kick(Math.min(1, 0.2 + e.hit * 0.025)); burst(r, Math.min(46, 8 + e.hit), e.side * 1.7, 0.8, 22, 0.6, 0.045, HOT, 2.2); break;
-    case 'rail': P('rail', e.hit); kick(Math.min(1.1, 0.2 + e.hit * 0.03)); burst(r, Math.min(50, 10 + e.hit * 1.4), e.side * 1.9, 0.7, 20, 0.7, 0.045, HOT, 2); break;
+    case 'rail': P('rail', e.hit); if (human && e.hit > 15) { impact(i, 0, 0.35); wham(i, 'rail', e.side * 20, 2); } kick(Math.min(1.1, 0.2 + e.hit * 0.03)); burst(r, Math.min(50, 10 + e.hit * 1.4), e.side * 1.9, 0.7, 20, 0.7, 0.045, HOT, 2); break;
     case 'scrape': if (Math.random() < 0.3) { P('scrape'); burst(r, 2, e.side * 1.9, 0.6, 14, 0.5, 0.035, HOT, 1.4); } break;
     case 'jump': { P('jump'); const gap = track.gaps.find((q) => track.wrap(r.dist) >= q.s0 - 3 && track.wrap(r.dist) <= q.s1), lap = race.lap(r); if (human && gap && humans() === 1 && r.v > 66 && (lap === 1 || lap === race.laps)) { cut(i, 'side', 3, { gap, side: r.x > 0 ? 1 : -1 }); slowmo(0.5, 1); } break; }
-    case 'land': P('land'); kick(Math.min(1.3, e.hit * 0.06)); burst(r, 24, 0, 0.15, 20, 0.6, 0.045, HOT, 2.6); burst(r, 26, 0, 0.1, 18, 0.8, 1, MIST, 3); break;
-    case 'fall': say2('lose', 'fall', 1.9, 3); P('fall'); if (human) say(i, T('fall'), 'bad'); splash(r); break;
-    case 'wreck': if (cards[i]?.prio !== 4 || cards[i].until < real) say2('lose', 'lose', 2, 3); P('wreck'); P('smash'); kick(1.4); if (human) { cut(i, 'orbit', 1.75); if (humans() === 1) slowmo(0.4, 0.6); } ring(r, 0.8, 8, 0.6, '#ff9a4a'); if (human) say(i, T('wreck'), 'bad'); burst(r, 90, 0, 0.8, 30, 1.2, 0.06, HOT, 3); burst(r, 26, 0, 0.8, 12, 1.6, 2, [0.16, 0.16, 0.18], 2); break;
+    case 'land': P('land'); if (human && e.hit > 11) { impact(i, 0, 0.4); wham(i, 'land', 0, 16, '#fffdf2'); } kick(Math.min(1.3, e.hit * 0.06)); burst(r, 24, 0, 0.15, 20, 0.6, 0.045, HOT, 2.6); burst(r, 26, 0, 0.1, 18, 0.8, 1, MIST, 3); break;
+    case 'fall': say2('lose', 'fall', 1.9, 3); if (human) wham(i, 'splash', 0, 8, '#7ff3ff'); P('fall'); if (human) say(i, T('fall'), 'bad'); splash(r); break;
+    case 'wreck': if (cards[i]?.prio !== 4 || cards[i].until < real) say2('lose', 'lose', 2, 3); P('wreck'); P('smash'); kick(1.4); if (human) { impact(i, 1, 1); wham(i, 'wreck', 0, 8, '#ff5a3c'); cut(i, 'orbit', 1.75); if (humans() === 1) slowmo(0.4, 0.6); } ring(r, 0.8, 8, 0.6, '#ff9a4a'); if (human) say(i, T('wreck'), 'bad'); burst(r, 90, 0, 0.8, 30, 1.2, 0.06, HOT, 3); burst(r, 26, 0, 0.8, 12, 1.6, 2, [0.16, 0.16, 0.18], 2); break;
     case 'respawn': if (human) g.reset = true; slots[i]?.trails.forEach((t) => t.reset()); break;
     case 'lap': P('lap'); if (e.lap === race.laps) { P('foghorn'); say2('calm', 'final', 2.4, 2); } if (human) say(i, e.lap === race.laps ? T('final') : T('lapN', e.lap), e.lap === race.laps ? 'warn' : ''); break;
     case 'finish': if (human) { say(i, T('finish'), 'warn'); cut(i, 'line', 3.4, { side: r.x > 0 ? -1 : 1 }); if (humans() === 1 || race.place(r) === 1) slowmo(0.32, 1.1); } break;
@@ -219,8 +226,8 @@ function splash(r) { toWorld(track, r.dist, r.x, 0, v1); v1.y = 0.5; for (let i 
 /* ---------- gösterge ---------- */
 let huds = [], mapBase = null;
 function makeHuds(n) {
-  $('huds').innerHTML = Array.from({ length: n }, (_, i) => `<div class="hud"><div class="tl"><div class="place"></div><div class="lap"></div></div><div class="tr"><div class="time"></div><div class="gap"></div></div><div class="bl"><div class="kmh"><span></span><small>${T('kmh')}</small></div><div class="meter wind"><i></i></div><div class="meter hull"><i></i></div><div class="meterlab"><span>${T('wind')}</span><span>${T('hull')}</span></div></div><div class="clash"><p></p><div class="tug"><i></i></div></div><div class="msg"></div>${(n > 1 ? [i] : [0, 1]).map((k) => `<div class="pilot ${k ? 'right' : ''}" data-p="${k}"><div class="pic"></div><p></p></div>`).join('')}</div>`).join('');
-  huds = [...document.querySelectorAll('.hud')].map((h) => ({ place: h.querySelector('.place'), lap: h.querySelector('.lap'), time: h.querySelector('.time'), gap: h.querySelector('.gap'), kmh: h.querySelector('.kmh span'), wind: h.querySelector('.wind'), hull: h.querySelector('.hull'), msg: h.querySelector('.msg'), clash: h.querySelector('.clash'), c: {} }));
+  $('huds').innerHTML = Array.from({ length: n }, (_, i) => `<div class="hud"><div class="tl"><div class="place"></div><div class="lap"></div></div><div class="tr"><div class="time"></div><div class="gap"></div></div><div class="bl"><div class="kmh"><span></span><small>${T('kmh')}</small></div><div class="meter wind"><i></i></div><div class="meter hull"><i></i></div><div class="meterlab"><span>${T('wind')}</span><span>${T('hull')}</span></div></div><div class="clash"><p></p><div class="tug"><i></i></div></div><div class="sfx"></div><div class="msg"></div>${(n > 1 ? [i] : [0, 1]).map((k) => `<div class="pilot ${k ? 'right' : ''}" data-p="${k}"><div class="pic"></div><p></p></div>`).join('')}</div>`).join('');
+  huds = [...document.querySelectorAll('.hud')].map((h) => ({ place: h.querySelector('.place'), lap: h.querySelector('.lap'), time: h.querySelector('.time'), gap: h.querySelector('.gap'), kmh: h.querySelector('.kmh span'), wind: h.querySelector('.wind'), hull: h.querySelector('.hull'), msg: h.querySelector('.msg'), sfx: h.querySelector('.sfx'), clash: h.querySelector('.clash'), c: {} }));
   cards = [0, 1].map((k) => document.querySelector(`.pilot[data-p="${k}"]`)).filter(Boolean); body.classList.toggle('two', n > 1);
 }
 function put(h, k, v, fn) { if (h.c[k] !== v) { h.c[k] = v; fn ? fn(v) : (h[k].innerHTML = v); } }
@@ -336,7 +343,7 @@ function wire() {
   on('play', setup); on('back', title); on('race', startRace); on('resume', () => setPause(false)); on('retry1', () => { $('pause').hidden = true; startRace(); audio.duck(false); }); on('quit1', () => { audio.duck(false); setup(); }); on('again', startRace); on('menu', setup); on('next', () => { pick.track = TRACKS[(TRACKS.findIndex((t) => t.id === pick.track) + 1) % TRACKS.length].id; startRace(); }); $('pauseBtn').onclick = () => setPause(true);
   document.addEventListener('click', (e) => { const o = e.target.closest('[data-open]'); if (o) { $(o.dataset.open).hidden = false; $(o.dataset.open).querySelector('.go').focus(); audio.start(); audio.sfxPlay('ok'); } if (e.target.closest('[data-close]')) { closeTop(); audio.sfxPlay('move'); } });
   addEventListener('pointerdown', () => audio.start(), { capture: true }); addEventListener('keydown', (e) => { audio.start(); if (e.code === 'Escape' || (e.code === 'KeyP' && state === 'race')) { e.preventDefault(); escape_(); return; } if (state === 'race' && !paused) return; const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.code]; if (m && !(document.activeElement.type === 'range' && m[0])) { e.preventDefault(); focusMove(...m); } });
-  $('vMusic').value = opt.music; $('vSfx').value = opt.sfx; $('calm').checked = opt.calm; const save = () => store.set('opt', opt); $('vMusic').oninput = (e) => { opt.music = +e.target.value; audio.setVol({ music: opt.music }); save(); }; $('vSfx').oninput = (e) => { opt.sfx = +e.target.value; audio.setVol({ sfx: opt.sfx }); audio.sfxPlay('move'); save(); }; $('calm').onchange = (e) => { opt.calm = e.target.checked; save(); }; $('cine').checked = opt.cine; $('cine').onchange = (e) => { opt.cine = e.target.checked; save(); if (!opt.cine) { plans[0] = plans[1] = null; slowT = 0; body.classList.remove('cine'); } }; $('chat').checked = opt.chat; $('chat').onchange = (e) => { opt.chat = e.target.checked; save(); if (!opt.chat) cards.forEach((c) => c.classList.remove('on')); };
+  $('vMusic').value = opt.music; $('vSfx').value = opt.sfx; $('calm').checked = opt.calm; const save = () => store.set('opt', opt); $('vMusic').oninput = (e) => { opt.music = +e.target.value; audio.setVol({ music: opt.music }); save(); }; $('vSfx').oninput = (e) => { opt.sfx = +e.target.value; audio.setVol({ sfx: opt.sfx }); audio.sfxPlay('move'); save(); }; $('calm').onchange = (e) => { opt.calm = e.target.checked; save(); }; $('cine').checked = opt.cine; $('cine').onchange = (e) => { opt.cine = e.target.checked; save(); if (!opt.cine) { plans[0] = plans[1] = null; slowT = 0; body.classList.remove('cine'); } }; $('inkLook').checked = opt.ink; const lk = () => { eng.fx?.ink && (eng.fx.ink.value = opt.ink ? 1 : 0); }; $('inkLook').onchange = (e) => { opt.ink = e.target.checked; save(); lk(); }; $('chat').checked = opt.chat; $('chat').onchange = (e) => { opt.chat = e.target.checked; save(); if (!opt.chat) cards.forEach((c) => c.classList.remove('on')); };
   const L = () => { setLang(opt.lang); $('sub').textContent = T('sub'); $('tips').innerHTML = T('tips').map((x) => `<li>${x}</li>`).join(''); $('keyHead').innerHTML = `<tr>${T('keyHead').map((c) => `<th>${c}</th>`).join('')}</tr>`; $('keys').innerHTML = T('keys').map((r) => `<tr>${r.map((c, i) => (i ? `<td>${c}</td>` : `<th>${c}</th>`)).join('')}</tr>`).join(''); document.querySelector('.lang').textContent = NAMES[opt.lang === 'ja' ? 'en' : 'ja']; seg($('quality'), Object.keys(QUALITY).map((k) => [k, T('q' + k)]), opt.quality, (v) => { opt.quality = v; save(); $('backend').textContent = T('reload'); }); seg($('langs'), Object.entries(NAMES), opt.lang, (v) => { opt.lang = v; save(); L(); if (state === 'setup') renderSetup(); $('langs').querySelector('[aria-pressed=true]').focus(); }); $('backend').textContent = T('engine', eng.backend || '…'); };
   L(); relabel = L; document.querySelector('.lang').onclick = () => { opt.lang = opt.lang === 'ja' ? 'en' : 'ja'; save(); L(); audio.sfxPlay('move'); };
   document.title = TITLE; $('logo').textContent = TITLE; const fl = [...plain(TITLE)]; document.querySelector('.hoist').append(...fl.map((c, i) => { const q = flagCanvas(c, 160); q.style.animationDelay = -i * 0.37 + 's'; return q; })); document.querySelector('.lights').append(...'KLP'.split('').map((c) => flagCanvas(c, 128)));
@@ -366,7 +373,7 @@ function draw(dt) {
       if (!paused) { const me = race.racers[0]; race.racers.forEach((r, i) => audio.engine(i, { v: r.v, gas: r.gasOn, boost: r.boosting || r.gustT > 0, air: r.air, flutter: !i && track.zone('tunnel', r.dist) ? Math.sin(r.dist / 14 * 6.283) * 0.8 : 0, ...(i >= n ? { far: Math.abs(r.dist - me.dist) + 2.5, dx: r.x - me.x, rel: (me.v - r.v) * Math.sign(r.dist - me.dist) } : {}) })); audio.grind(race.clash ? 1 : 0); }
       views = cams.slice(0, n); drawHud(); } else cinema(dt, race.racers[0]);
   }
-  storm.update(dt, race?.strikes || [], (z, m) => frameMatrix(track, z.s, z.x, 0.12, m)); parts.flush(); rings.update(paused ? 0 : sdt); sun.intensity = mood.sunI + U.flash.value * 3;
+  storm.update(dt, race?.strikes || [], (z, m) => frameMatrix(track, z.s, z.x, 0.12, m)); parts.flush(); rings.update(paused ? 0 : sdt); if (!paused) for (const n of ['hitA', 'hitB', 'focusA', 'focusB']) eng.fx[n].value = Math.max(0, eng.fx[n].value - dt * (n[0] === 'h' ? 9 : 2.1)); sun.intensity = mood.sunI + U.flash.value * 3;
   eng.render(scene, views.map((camera, i) => ({ camera, before() {
     const r = live ? race.racers[i] : race?.racers[0]; camS = r ? r.dist : -16; camera.updateMatrixWorld(); dive(camera); sea.follow(camera.position); sky.position.copy(camera.position); sky.updateMatrixWorld(); stage.weather.track(camera.position, rigs[i].vel || v3.set(0, 0, 0)); stage.rain?.track(camera.position, rigs[i].vel || v3.set(0, 0, 0));
     if (r) toWorld(track, r.dist, r.x, 0, v1); else toWorld(track, -16, 0, 0, v1); sun.target.position.copy(v1); sun.target.updateMatrixWorld(); sun.position.copy(v1).addScaledVector(U.sunDir.value, 90); sun.updateMatrixWorld();
@@ -387,9 +394,9 @@ async function boot() {
   await eng.init(opt.quality, { webgl: Q.has('webgl') }); relabel();
   sky = makeSky(); envScene = makeEnvScene(); pmrem = new THREE.PMREMGenerator(eng.r); scene.fog = new THREE.FogExp2('#fff', 0.0005);
   sun = new THREE.DirectionalLight('#fff', 2); if (eng.q.shadow) { sun.castShadow = true; sun.shadow.mapSize.setScalar(eng.q.shadow); const c = sun.shadow.camera; c.left = c.bottom = -34; c.right = c.top = 34; c.near = 1; c.far = 190; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; }
-  parts = new Particles(eng.q.bloom ? 1400 : 700); storm = new Storm(); rings = new Rings(); scene.add(rings.group, fill, sky, sun, sun.target, parts.mesh, storm.group);
+  parts = new Particles(eng.q.bloom ? 1400 : 700); storm = new Storm(); rings = new Rings(); sky.userData.ink = 0; for (const o of [sky, parts.mesh, storm.group, rings.group]) inkify(o); eng.fx.ink.value = opt.ink ? 1 : 0; scene.add(rings.group, fill, sky, sun, sun.target, parts.mesh, storm.group);
   loadTrack(TRACKS.some((t) => t.id === pick.track) ? pick.track : 'fener'); eng.resize(); title(); $('load').hidden = true;
-  if (Q.has('test')) { window.__g = { eng, scene, cams, go, pick, startRace, setup, title, step, draw, input, get race() { return race; }, get state() { return state; }, set pilots(p) { pilots = p; }, get pilots() { return pilots; }, Pilot, LEVELS, get track() { return track; }, loadTrack, U, audio, rigs, plans, slowmo, cut, opt, get ts() { return ts; }, talk, get tens() { return tens; }, get stage() { return stage; }, set tens(v) { tens = v; mood = setMood(track.def.id, v); } }; }
+  if (Q.has('test')) { window.__g = { eng, scene, cams, go, pick, startRace, setup, title, step, draw, input, get race() { return race; }, get state() { return state; }, set pilots(p) { pilots = p; }, get pilots() { return pilots; }, Pilot, LEVELS, get track() { return track; }, loadTrack, U, audio, rigs, plans, wham, impact, slowmo, cut, opt, get ts() { return ts; }, talk, get tens() { return tens; }, get stage() { return stage; }, set tens(v) { tens = v; mood = setMood(track.def.id, v); } }; }
   else { last = performance.now(); eng.r.setAnimationLoop(frame); }
 }
 boot().catch((e) => { console.error(e); $('load').hidden = false; $('loadMsg').textContent = T('failed', e.message); });

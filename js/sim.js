@@ -25,7 +25,7 @@ export class Racer {
       track, craft, name, dist, x, y: 0, v: 0, hd: 0, vd: 0, vy: 0, slopeV: 0, steer: 0, dashV: 0, dashT: 0,
       hull: 100, wind: 30, air: false, out: 0, safe: 0, gustT: 0, stall: 0, spin: 0, draft: 0, crossT: 0,
       boosting: false, drifting: false, padOn: null, pace: 1, press: null, held: false, events: [],
-      lapTimes: [], finish: null, topV: 0, gasOn: 0,
+      lapTimes: [], lapDone: 0, finish: null, topV: 0, gasOn: 0,
     });
   }
   emit(type, d = {}) { this.events.push({ type, ...d }); }
@@ -202,10 +202,11 @@ export class Race {
       r.held = !!down;
       if (this.t < 0) { r.gasOn = down ? 1 : 0; return; }
       if (go && r.press !== null) r.launch(r.press);
-      const lap0 = Math.floor(r.dist / this.track.length);
       if (this.clash) this.shove(dt, r, inp); else r.step(dt, inp, this.t);
       const lap1 = Math.floor(r.dist / this.track.length);
-      if (lap1 > lap0 && lap1 >= 1 && r.finish === null) {
+      // kilitlenme ve yeniden doğuş da çizgiyi geçirebilir; bu yüzden son sayılan turla karşılaştır
+      if (lap1 > r.lapDone && r.finish === null) {
+        r.lapDone = lap1;
         r.lapTimes.push(this.t - r.lapTimes.reduce((a, b) => a + b, 0));
         if (lap1 >= this.laps) { r.finish = this.t; r.emit('finish'); } else r.emit('lap', { lap: lap1 + 1 });
       }

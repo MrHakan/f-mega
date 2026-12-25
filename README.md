@@ -1,4 +1,4 @@
-# F-MINI: Storm Duel
+# F-MEGA: Storm Duel
 
 One-on-one race car duels on roads through canyons, storms, ice and a dead city. Drawn like an inked comic, in real time. Runs in the browser with WebGPU and falls back to WebGL2.
 English and Japanese. An original game: every car, track, sound and tune here is made in code for it. The pilot pictures were drawn with an AI image model (gpt-image-2).

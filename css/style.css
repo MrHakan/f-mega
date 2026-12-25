@@ -211,10 +211,10 @@ legend{color:var(--yellow)}
 .pilot p::after{content:"";position:absolute;left:-9px;bottom:20px;width:17px;height:12px;background:#fffdf2;clip-path:polygon(0 100%,100% 0,100% 80%)}
 .pilot.right p{margin:0 6px 26% 0}.pilot.right p::before{left:auto;right:-19px;transform:scaleX(-1)}.pilot.right p::after{left:auto;right:-9px;transform:scaleX(-1)}
 /* ses efekti yazıları */
-.hud .sfx{left:50%;top:58cqh;font-size:clamp(54px,min(21cqh,17cqw),190px);line-height:.8;letter-spacing:-.03em;color:var(--yellow);-webkit-text-stroke:.16em var(--black);paint-order:stroke fill;text-shadow:.05em .06em 0 var(--red),.09em .11em 0 var(--black);opacity:0;white-space:nowrap}
+.hud .sfx{transform:translate(-50%,-50%) rotate(var(--a));font-size:calc(clamp(54px,min(21cqh,17cqw),190px)*var(--s,1));line-height:.8;letter-spacing:-.03em;color:var(--yellow);-webkit-text-stroke:.16em var(--black);paint-order:stroke fill;text-shadow:.05em .06em 0 var(--red),.09em .11em 0 var(--black);opacity:0;white-space:nowrap}
 .hud .sfx.go2{animation:sfx .72s cubic-bezier(.1,1.4,.3,1) both}
-@keyframes sfx{0%{opacity:1;transform:translate(-50%,-50%) translate(var(--x),var(--y)) rotate(var(--a)) scale(2.1)}16%{transform:translate(-50%,-50%) translate(var(--x),var(--y)) rotate(var(--a)) scale(.92)}26%,70%{opacity:1;transform:translate(-50%,-50%) translate(var(--x),var(--y)) rotate(var(--a)) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) translate(var(--x),var(--y)) rotate(var(--a)) scale(1.12)}}
-:lang(ja) .hud .sfx{font-size:clamp(46px,min(18cqh,14cqw),160px)}
+@keyframes sfx{0%{opacity:1;transform:translate(-50%,-50%) rotate(var(--a)) scale(2.1)}16%{transform:translate(-50%,-50%) rotate(var(--a)) scale(.92)}26%,70%{opacity:1;transform:translate(-50%,-50%) rotate(var(--a)) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) rotate(var(--a)) scale(1.12)}}
+:lang(ja) .hud .sfx{font-size:calc(clamp(46px,min(18cqh,14cqw),160px)*var(--s,1))}
 @media(prefers-reduced-motion:reduce){.hud .sfx.go2{animation-name:fade}}
 
 .two .hud .pilot{top:33cqh}

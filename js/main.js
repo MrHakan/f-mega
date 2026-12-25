@@ -62,7 +62,7 @@ function tension(dt) {
     if (inT) for (const [k, l] of stage.leaks.entries()) {
       const d = track.wrap(l.s - s), key = k + ':' + race.lap(r) + ':' + i; if (tens < l.thr) continue;
       if (l.wet && d < 80 && Math.random() < dt * 26) { toWorld(track, l.s, l.x, l.y, v1); const f = track.frame(l.s), n = 8 + Math.random() * 6; v2.set(...f.r).multiplyScalar(l.nx * n + (Math.random() - 0.5) * 5).add(v3.set(...f.u).multiplyScalar(l.ny * n)).add(v3.set(...f.t).multiplyScalar((Math.random() - 0.5) * 6)); parts.emit(v1, v2, 0.7, 0.05, [0.62, 0.36, 0.15]); }
-      if (d < 34 && k % 13 === 5 && !breaches.has(key)) { breaches.add(key); audio.sfxPlay('crack'); wham(i, 'crack', Math.sign(l.x) * 18, -26, '#7ff3ff'); impact(i, 0, 0.3); shakeAll = Math.max(shakeAll, 0.55 + tens * 0.4); rigs[i].kick = Math.max(rigs[i].kick || 0, 0.8); toWorld(track, l.s, l.x, l.y, v1); const f = track.frame(l.s); for (let j = 0; j < 46; j++) { v2.set(...f.r).multiplyScalar(l.nx * (6 + Math.random() * 14) + (Math.random() - 0.5) * 12).add(v3.set(...f.u).multiplyScalar(l.ny * (4 + Math.random() * 12))).add(v3.set(...f.t).multiplyScalar((Math.random() - 0.3) * 40)); parts.emit(v1, v2, 0.9, 0.05 + Math.random() * 0.05, [0.9, 1.7, 1.75]); } }
+      if (d < 34 && k % 13 === 5 && !breaches.has(key)) { breaches.add(key); audio.sfxPlay('crack'); wham(i, 'crack', '#7ff3ff'); impact(i, 0, 0.3); shakeAll = Math.max(shakeAll, 0.55 + tens * 0.4); rigs[i].kick = Math.max(rigs[i].kick || 0, 0.8); toWorld(track, l.s, l.x, l.y, v1); const f = track.frame(l.s); for (let j = 0; j < 46; j++) { v2.set(...f.r).multiplyScalar(l.nx * (6 + Math.random() * 14) + (Math.random() - 0.5) * 12).add(v3.set(...f.u).multiplyScalar(l.ny * (4 + Math.random() * 12))).add(v3.set(...f.t).multiplyScalar((Math.random() - 0.3) * 40)); parts.emit(v1, v2, 0.9, 0.05 + Math.random() * 0.05, [0.9, 1.7, 1.75]); } }
     }
     if (!i && inT && (omen -= dt) < 0) { omen = 6 + Math.random() * 6; audio.sfxPlay(tens > 0.4 ? 'creak' : 'rumble'); if (tens > 0.4) shakeAll = Math.max(shakeAll, 0.3); }
   }
@@ -194,36 +194,56 @@ function burst(r, n, x, y, spd, life, size, col, spread = 1) {
 }
 let sfxAt = [-9, -9];
 /** Çizgi roman ses efekti: ekranda patlayan yazı */
-function wham(i, key, x = 0, y = 0, col = '') { const e = huds[i]?.sfx; if (!e || !opt.ink || real - sfxAt[i] < 0.35) return; sfxAt[i] = real; e.textContent = T('sfxw.' + key); e.style.color = col; e.style.setProperty('--x', x + 'cqw'); e.style.setProperty('--y', y + 'cqh'); e.style.setProperty('--a', (Math.random() * 10 - 11) + 'deg'); e.className = 'sfx'; void e.offsetWidth; e.classList.add('go2'); }
+/** Çizgi roman sesi: her seferinde boş, rastgele bir yerde çıkar */
+function wham(i, key, col = '') {
+  const e = huds[i]?.sfx; if (!e || !opt.ink || real - sfxAt[i] < 0.35) return; sfxAt[i] = real;
+  // aynı olayın yazısı ve pilot kartı da yerini alsın diye olay bitince yerleşir
+  queueMicrotask(() => { if (!e.isConnected) return; e.textContent = T('sfxw.' + key); e.style.color = col; e.style.setProperty('--a', (Math.random() * 10 - 11) + 'deg'); scatter(huds[i], e); e.className = 'sfx'; void e.offsetWidth; e.classList.add('go2'); });
+}
+/** Yazıya göstergelerin, kartların ve arabanın dışında rastgele bir yer bulur; yer darsa yazı küçülür, en az örten yer kazanır. */
+function scatter(h, e) {
+  const hud = e.parentElement, W = hud.clientWidth, H = hud.clientHeight, o = hud.getBoundingClientRect(), busy = [[W * 0.34, H * 0.46, W * 0.66, H * 0.9, 1]], add = (x, y, w, t, k) => { if (w && t) busy.push([x - 8, y - 8, x + w + 8, y + t + 8, k]); };
+  for (const q of hud.querySelectorAll('.pilot.on')) add(q.offsetLeft, q.offsetTop, q.offsetWidth, q.offsetHeight, 2); // kart kayarak girer: varacağı yer
+  for (const q of [...hud.querySelectorAll('.tl,.tr,.bl,.clash.on'), ...document.querySelectorAll('#map,#pauseBtn,#touch button')]) { const b = q.getBoundingClientRect(); add(b.left - o.left, b.top - o.top, b.width, b.height, 2); }
+  if (h.msg.getAnimations().some((a) => a.playState === 'running')) { const r = document.createRange(); r.selectNodeContents(h.msg); const w = r.getBoundingClientRect().width; add((W - w) / 2, h.msg.offsetTop, w, h.msg.offsetHeight, 2); }
+  e.style.setProperty('--s', 1); const w0 = e.offsetWidth * 1.04, h0 = e.offsetHeight + e.offsetWidth * 0.16; let best = null;
+  for (let k = 0; k < 60 && best?.c !== 0; k++) {
+    const s = (0.72 + Math.random() * 0.28) * (1 - k / 150), w = Math.min(W, w0 * s), t = h0 * s, x = Math.random() * (W - w), y = Math.random() * (H - t); let c = 0;
+    for (const [l, u, r, d, m] of busy) c += m * Math.max(0, Math.min(x + w, r) - Math.max(x, l)) * Math.max(0, Math.min(y + t, d) - Math.max(y, u)) / (w * t);
+    if (h.at && Math.hypot((x + w / 2 - h.at[0]) / W, (y + t / 2 - h.at[1]) / H) < 0.25) c += 0.3;
+    if (!best || c < best.c) best = { c, s, x: x + w / 2, y: y + t / 2 };
+  }
+  h.at = [best.x, best.y]; e.style.left = best.x + 'px'; e.style.top = best.y + 'px'; e.style.setProperty('--s', best.s);
+}
 function say(i, t, cls = '') { const m = huds[i]?.msg; if (!m) return; m.textContent = t; m.className = 'msg ' + cls; void m.offsetWidth; m.classList.add('show'); }
 function events(r, i, human) {
   const duel = race.racers.length > 1, say2 = (look, key, sec, prio) => talk(i, look, key, sec, prio);
   const g = rigs[i], P = (n, k) => human && audio.sfxPlay(n, k), kick = (k) => { if (human) g.kick = Math.min(1.4, Math.max(g.kick || 0, k)); };
   for (const e of r.events) switch (e.type) {
     case 'launch': P(['stall', 'gust', 'perfect'][e.q]); if (human) say(i, T('launch')[e.q], ['bad', '', 'warn'][e.q]); if (e.q === 2) { kick(0.9); if (human) g.punch = 9; ring(r, 0.8, 6, 0.5, '#ffd76a'); burst(r, 40, 0, 0.2, 14, 1, 1.1, MIST, 2.4); } break;
-    case 'boost': P('boost'); if (human) { impact(i, 0, 0.45); wham(i, 'boost', 17, -4, '#7ff3ff'); } kick(0.8); if (human) g.punch = 9; ring(r, 0.8, 5, 0.42, '#8fe9ff'); burst(r, 18, 0, 0.4, 14, 0.7, 0.9, MIST, 2.2); break;
+    case 'boost': P('boost'); if (human) { impact(i, 0, 0.45); wham(i, 'boost', '#7ff3ff'); } kick(0.8); if (human) g.punch = 9; ring(r, 0.8, 5, 0.42, '#8fe9ff'); burst(r, 18, 0, 0.4, 14, 0.7, 0.9, MIST, 2.2); break;
     case 'gust': P('gust'); kick(0.35); break;
     case 'charge': P('charge'); kick(0.6); if (human) say(i, T('charge'), 'warn'); burst(r, 40, 0, 0.6, 24, 0.7, 0.05, [1, 2.4, 4.4], 2.4); break;
-    case 'clash': { say2('push', 'clash', 3.4, 3); P('lock'); kick(1); ring(r, 0.6, 3.2, 0.35, '#ffb35c'); const o = race.clash?.l === r ? race.clash.r : race.clash?.l; if (human && o) { impact(i, 1, 1); wham(i, 'lock', 0, 12); cut(i, 'wheels', 0.62, { o, side: e.side }); slowmo(0.26, 0.6); } burst(r, 46, e.side * 1.7, 0.6, 20, 0.7, 0.05, HOT, 2.4); break; }
+    case 'clash': { say2('push', 'clash', 3.4, 3); P('lock'); kick(1); ring(r, 0.6, 3.2, 0.35, '#ffb35c'); const o = race.clash?.l === r ? race.clash.r : race.clash?.l; if (human && o) { impact(i, 1, 1); wham(i, 'lock'); cut(i, 'wheels', 0.62, { o, side: e.side }); slowmo(0.26, 0.6); } burst(r, 46, e.side * 1.7, 0.6, 20, 0.7, 0.05, HOT, 2.4); break; }
     case 'shove': P('shove'); kick(0.45); burst(r, 7, e.side * 1.7, 0.5, 20, 0.45, 0.045, HOT, 2); break;
     case 'grind': burst(r, 5, e.side * 1.7, 0.35, 17, 0.55, 0.04, HOT, 1.8); burst(r, 1, e.side * 1.7, 0.2, 6, 0.6, 0.7, [0.6, 0.62, 0.66], 1); break;
-    case 'clashEnd': if (e.won !== null) say2(e.won ? 'win' : 'lose', e.won ? 'win' : 'lose', 2, 4); if (human) say(i, T(e.won === null ? 'even' : e.won ? 'broke' : 'shoved'), e.won === false ? 'bad' : 'warn'); P(e.won === null ? 'bump' : 'smash', 20); kick(1.3); if (human) { impact(i, e.won !== null, 0.95); if (e.won !== null) wham(i, 'smash', e.side * 14, 4, e.won ? '' : '#ff5a3c'); g.punch = e.won ? 10 : 4; g.reset = false; slowmo(0.34, 0.42); } ring(r, 0.8, e.won ? 7 : 4, 0.5, e.won ? '#ffd76a' : '#ff7a4a'); burst(r, 60, e.side * 1.7, 0.6, 26, 0.9, 0.055, HOT, 2.8); break;
-    case 'zap': say2('lose', 'lose', 1.8, 2); if (human) { impact(i, 1, 0.8); wham(i, 'zap', 0, 6, '#7ff3ff'); } P('wreck'); kick(1.4); if (human) say(i, T('zap'), 'bad'); burst(r, 60, 0, 0.8, 30, 0.8, 0.05, [1.4, 2.6, 5], 3); break;
+    case 'clashEnd': if (e.won !== null) say2(e.won ? 'win' : 'lose', e.won ? 'win' : 'lose', 2, 4); if (human) say(i, T(e.won === null ? 'even' : e.won ? 'broke' : 'shoved'), e.won === false ? 'bad' : 'warn'); P(e.won === null ? 'bump' : 'smash', 20); kick(1.3); if (human) { impact(i, e.won !== null, 0.95); if (e.won !== null) wham(i, 'smash', e.won ? '' : '#ff5a3c'); g.punch = e.won ? 10 : 4; g.reset = false; slowmo(0.34, 0.42); } ring(r, 0.8, e.won ? 7 : 4, 0.5, e.won ? '#ffd76a' : '#ff7a4a'); burst(r, 60, e.side * 1.7, 0.6, 26, 0.9, 0.055, HOT, 2.8); break;
+    case 'zap': say2('lose', 'lose', 1.8, 2); if (human) { impact(i, 1, 0.8); wham(i, 'zap', '#7ff3ff'); } P('wreck'); kick(1.4); if (human) say(i, T('zap'), 'bad'); burst(r, 60, 0, 0.8, 30, 0.8, 0.05, [1.4, 2.6, 5], 3); break;
     case 'whirl': P('whirl'); if (!human && Math.abs(race.gap(r, race.racers[0])) < 30) audio.sfxPlay('whirl'); kick(0.5); ring(r, 0.4, 4.5, 0.4, '#ffffff'); break;
-    case 'slash': say2('win', 'win', 1.8, 3); P('slash'); if (human) { impact(i, 1, 0.9); wham(i, 'slash', e.side * 14, 4); slowmo(0.3, 0.45); g.punch = 7; } kick(0.9); burst(r, 60, e.side * 2.4, 0.5, 28, 0.8, 0.055, HOT, 2.8); break;
-    case 'slashed': say2('lose', 'lose', 1.8, 3); P('slash'); if (human) { impact(i, 1, 0.8); wham(i, 'slash', e.side * 14, 4, '#ff5a3c'); } kick(1.3); break;
-    case 'parry': P('parry'); if (human) { impact(i, 1, 1); wham(i, 'parry', 0, 8, '#7ff3ff'); say(i, T('parry'), 'warn'); slowmo(0.26, 0.5); g.punch = 6; } kick(1.1); ring(r, 0.6, 5, 0.4, '#8fe9ff'); burst(r, 50, e.side * 2.4, 0.6, 30, 0.7, 0.05, [1.6, 2.6, 4], 3); break;
-    case 'post': say2('lose', 'lose', 1.6, 2); P('smash'); if (human) { impact(i, 1, 0.8); wham(i, 'post', e.side * 16, 4, '#ff5a3c'); } kick(1.4); burst(r, 55, e.side * 1.6, 0.8, 26, 0.9, 0.055, HOT, 2.8); break;
+    case 'slash': say2('win', 'win', 1.8, 3); P('slash'); if (human) { impact(i, 1, 0.9); wham(i, 'slash'); slowmo(0.3, 0.45); g.punch = 7; } kick(0.9); burst(r, 60, e.side * 2.4, 0.5, 28, 0.8, 0.055, HOT, 2.8); break;
+    case 'slashed': say2('lose', 'lose', 1.8, 3); P('slash'); if (human) { impact(i, 1, 0.8); wham(i, 'slash', '#ff5a3c'); } kick(1.3); break;
+    case 'parry': P('parry'); if (human) { impact(i, 1, 1); wham(i, 'parry', '#7ff3ff'); say(i, T('parry'), 'warn'); slowmo(0.26, 0.5); g.punch = 6; } kick(1.1); ring(r, 0.6, 5, 0.4, '#8fe9ff'); burst(r, 50, e.side * 2.4, 0.6, 30, 0.7, 0.05, [1.6, 2.6, 4], 3); break;
+    case 'post': say2('lose', 'lose', 1.6, 2); P('smash'); if (human) { impact(i, 1, 0.8); wham(i, 'post', '#ff5a3c'); } kick(1.4); burst(r, 55, e.side * 1.6, 0.8, 26, 0.9, 0.055, HOT, 2.8); break;
     case 'over': if (track.def.dive) { P('plunge'); if (human) { slowmo(0.55, 0.45); g.punch = 8; } } break;
-    case 'dive': P('dive'); if (g.up) { Object.assign(g, { x: r.x, y: 0, hd: r.hd }); g.up.set(...track.at(r.dist, r.x).u); } if (human) { impact(i, 1, 1); wham(i, 'dive', 0, 14); if (!r.out) say(i, T('dive'), 'warn'); shakeAll = 1; slowmo(0.4, 0.4); } else if (!i || humans() === 1) say2('win', 'pass', 1.8, 2); kick(1.4); slots[i]?.trails.forEach((t) => t.reset()); ring(r, 0.3, 9, 0.6, '#ffb35c'); burst(r, 80, 0, 0.2, 32, 1, 0.06, HOT, 3); burst(r, 34, 0, 0.1, 20, 1.2, 1.5, [0.4, 0.3, 0.3], 3); break;
+    case 'dive': P('dive'); if (g.up) { Object.assign(g, { x: r.x, y: 0, hd: r.hd }); g.up.set(...track.at(r.dist, r.x).u); } if (human) { impact(i, 1, 1); wham(i, 'dive'); if (!r.out) say(i, T('dive'), 'warn'); shakeAll = 1; slowmo(0.4, 0.4); } else if (!i || humans() === 1) say2('win', 'pass', 1.8, 2); kick(1.4); slots[i]?.trails.forEach((t) => t.reset()); ring(r, 0.3, 9, 0.6, '#ffb35c'); burst(r, 80, 0, 0.2, 32, 1, 0.06, HOT, 3); burst(r, 34, 0, 0.1, 20, 1.2, 1.5, [0.4, 0.3, 0.3], 3); break;
     case 'dash': P('dash'); burst(r, 10, -e.dir * 1.6, 0.4, 16, 0.4, 0.6, MIST, 1.2); break;
     case 'bump': P('bump', e.hit); kick(Math.min(1, 0.2 + e.hit * 0.025)); burst(r, Math.min(46, 8 + e.hit), e.side * 1.7, 0.8, 22, 0.6, 0.045, HOT, 2.2); break;
-    case 'rail': P('rail', e.hit); if (human && e.hit > 15) { impact(i, 0, 0.35); wham(i, 'rail', e.side * 20, 2); } kick(Math.min(1.1, 0.2 + e.hit * 0.03)); burst(r, Math.min(50, 10 + e.hit * 1.4), e.side * 1.9, 0.7, 20, 0.7, 0.045, HOT, 2); break;
+    case 'rail': P('rail', e.hit); if (human && e.hit > 15) { impact(i, 0, 0.35); wham(i, 'rail'); } kick(Math.min(1.1, 0.2 + e.hit * 0.03)); burst(r, Math.min(50, 10 + e.hit * 1.4), e.side * 1.9, 0.7, 20, 0.7, 0.045, HOT, 2); break;
     case 'scrape': if (Math.random() < 0.3) { P('scrape'); burst(r, 2, e.side * 1.9, 0.6, 14, 0.5, 0.035, HOT, 1.4); } break;
     case 'jump': { P('jump'); const gap = track.gaps.find((q) => track.wrap(r.dist) >= q.s0 - 3 && track.wrap(r.dist) <= q.s1), lap = race.lap(r); if (human && gap && humans() === 1 && r.v > 66 && (lap === 1 || lap === race.laps)) { cut(i, 'side', 3, { gap, side: r.x > 0 ? 1 : -1 }); slowmo(0.5, 1); } break; }
-    case 'land': P('land'); if (human && e.hit > 11) { impact(i, 0, 0.4); wham(i, 'land', 0, 16, '#fffdf2'); } kick(Math.min(1.3, e.hit * 0.06)); burst(r, 24, 0, 0.15, 20, 0.6, 0.045, HOT, 2.6); burst(r, 26, 0, 0.1, 18, 0.8, 1, MIST, 3); break;
-    case 'fall': say2('lose', 'fall', 1.9, 3); if (human) wham(i, 'land', 0, 8, '#ffcf3a'); P('fall'); if (human) say(i, T('fall'), 'bad'); dust(r); break;
-    case 'wreck': if (cards[i]?.prio !== 4 || cards[i].until < real) say2('lose', 'lose', 2, 3); P('wreck'); P('smash'); kick(1.4); if (human) { impact(i, 1, 1); wham(i, 'wreck', 0, 8, '#ff5a3c'); cut(i, 'orbit', 1.75); if (humans() === 1) slowmo(0.4, 0.6); } ring(r, 0.8, 8, 0.6, '#ff9a4a'); if (human) say(i, T('wreck'), 'bad'); burst(r, 90, 0, 0.8, 30, 1.2, 0.06, HOT, 3); burst(r, 26, 0, 0.8, 12, 1.6, 2, [0.16, 0.16, 0.18], 2); break;
+    case 'land': P('land'); if (human && e.hit > 11) { impact(i, 0, 0.4); wham(i, 'land', '#fffdf2'); } kick(Math.min(1.3, e.hit * 0.06)); burst(r, 24, 0, 0.15, 20, 0.6, 0.045, HOT, 2.6); burst(r, 26, 0, 0.1, 18, 0.8, 1, MIST, 3); break;
+    case 'fall': say2('lose', 'fall', 1.9, 3); if (human) wham(i, 'land', '#ffcf3a'); P('fall'); if (human) say(i, T('fall'), 'bad'); dust(r); break;
+    case 'wreck': if (cards[i]?.prio !== 4 || cards[i].until < real) say2('lose', 'lose', 2, 3); P('wreck'); P('smash'); kick(1.4); if (human) { impact(i, 1, 1); wham(i, 'wreck', '#ff5a3c'); cut(i, 'orbit', 1.75); if (humans() === 1) slowmo(0.4, 0.6); } ring(r, 0.8, 8, 0.6, '#ff9a4a'); if (human) say(i, T('wreck'), 'bad'); burst(r, 90, 0, 0.8, 30, 1.2, 0.06, HOT, 3); burst(r, 26, 0, 0.8, 12, 1.6, 2, [0.16, 0.16, 0.18], 2); break;
     case 'respawn': if (human) g.reset = true; slots[i]?.trails.forEach((t) => t.reset()); break;
     case 'lap': P('lap'); if (e.lap === race.laps) { P('bell'); say2('calm', 'final', 2.4, 2); } if (human) say(i, e.lap === race.laps ? T('final') : T('lapN', e.lap), e.lap === race.laps ? 'warn' : ''); break;
     case 'finish': if (human) { say(i, T('finish'), 'warn'); cut(i, 'line', 3.4, { side: r.x > 0 ? -1 : 1 }); if (humans() === 1 || race.place(r) === 1) slowmo(0.32, 1.1); } break;

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>F-MINI</title>
+<meta name="description" content="One-on-one race car duels on roads built above a stormy sea. Play in the browser, solo or two players on one keyboard.">
+<meta name="theme-color" content="#0f2547">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/sofia-sans-extra-condensed-latin-900-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.webgpu.min.js","three/webgpu":"./vendor/three.webgpu.min.js","three/tsl":"./vendor/three.tsl.min.js"}}</script>
+</head>
+<body data-state="load">
+<canvas id="gl" aria-label="Game view"></canvas>
+
+<div id="huds" aria-hidden="true"></div>
+<canvas id="map" width="320" height="320" aria-hidden="true"></canvas>
+
+<div id="start" aria-live="polite"><div class="lights"></div><div class="gauge"><i></i><b></b></div><p></p></div>
+
+<div id="touch">
+  <button data-t="left" data-al="left">◀</button><button data-t="right" data-al="right">▶</button>
+  <button data-t="drift" data-i="drift">Drift</button><button data-t="boost" data-i="wind">Wind</button>
+</div>
+<button id="pauseBtn" data-al="pause"><i></i><i></i></button>
+
+<main>
+  <section id="load"><p id="loadMsg" data-i="loading">Raising the flags…</p></section>
+
+  <section id="title" hidden>
+    <div class="hoist" aria-hidden="true"></div>
+    <div class="mark"><h1 id="logo"></h1><p id="sub" data-i="sub"></p></div>
+    <nav>
+      <button class="go" id="play" data-i="play">Get ready</button>
+      <div class="row"><button data-open="help" data-i="how">How to play</button><button data-open="opts" data-i="settings">Settings</button><button class="lang"></button></div>
+    </nav>
+  </section>
+
+  <section id="setup" hidden>
+    <div class="crafts"></div>
+    <div class="panel">
+      <fieldset><legend data-i="mode">Race</legend><div class="seg" id="mode"></div></fieldset>
+      <fieldset><legend data-i="track">Track</legend><div class="tracks" id="tracks"></div><p id="trackInfo"></p></fieldset>
+      <fieldset id="lvBox"><legend data-i="rival">Rival</legend><div class="seg" id="level"></div></fieldset>
+      <div class="row end"><button id="back" data-i="back">Back</button><button class="go" id="race" data-i="race">Start race</button></div>
+    </div>
+  </section>
+
+  <section id="pause" class="sheet" hidden><div>
+    <h2 data-i="pause">Paused</h2>
+    <button class="go" id="resume" data-i="resume">Resume</button><button id="retry1" data-i="retry">Restart</button><button data-open="opts" data-i="settings">Settings</button><button data-open="help" data-i="controls">Controls</button><button id="quit1" data-i="quit">Quit race</button>
+  </div></section>
+
+  <section id="result" hidden><div class="panel">
+    <h2 id="resTitle"></h2><p id="resSub"></p>
+    <table><thead><tr id="resHead"></tr></thead><tbody id="resBody"></tbody></table>
+    <button class="go" id="next" data-i="next">Next track</button><div class="row"><button id="again" data-i="again">Race again</button><button id="menu" data-i="menu">Setup</button></div>
+  </div></section>
+
+  <section id="help" class="sheet" hidden><div>
+    <h2 data-i="how">How to play</h2>
+    <ul class="tips" id="tips"></ul>
+    <div class="scroll"><table class="keys"><thead id="keyHead"></thead><tbody id="keys"></tbody></table></div>
+    <button class="go" data-close data-i="ok">Done</button>
+  </div></section>
+
+  <section id="opts" class="sheet" hidden><div>
+    <h2 data-i="settings">Settings</h2>
+    <label><span data-i="music">Music</span> <input type="range" id="vMusic" min="0" max="1" step="0.05"></label>
+    <label><span data-i="sfx">Effects</span> <input type="range" id="vSfx" min="0" max="1" step="0.05"></label>
+    <fieldset><legend data-i="quality">Graphics</legend><div class="seg" id="quality"></div></fieldset>
+    <fieldset><legend data-i="language">Language</legend><div class="seg" id="langs"></div></fieldset>
+    <label class="check"><input type="checkbox" id="calm"> <span data-i="calm">Reduce shake and flashes</span></label>
+    <p class="dim" id="backend"></p>
+    <button class="go" data-close data-i="ok">Done</button>
+  </div></section>
+</main>
+<noscript>This game needs JavaScript.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

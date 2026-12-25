@@ -1,0 +1,181 @@
+// Pist tanımları ve pist matematiği. DOM/WebGL kullanmaz; Node'da da çalışır (tools/sim-test.mjs).
+
+const TAU = Math.PI * 2;
+export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+export const lerp = (a, b, t) => a + (b - a) * t;
+export const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+
+/*
+  pts: [x, z, yükseklik, yarı genişlik?]  (metre; -z kuzey)
+  Özellik konumları (at/from/to) turun oranı olarak verilir (0..1).
+    gust  : rüzgâr şeridi (üstünden geçince hız + rüzgâr)
+    dock  : gövde onarım şeridi
+    gap   : yolun olmadığı bölüm, önünde rampa vardır
+    open  : korkuluksuz bölüm, dışarı çıkan denize düşer
+    cross : yan rüzgâr bölümü (dir: +1 sağa iter)
+    ice   : düşük tutunma
+    twist : yolun kendi ekseninde tam dönüşü
+*/
+export const TRACKS = [
+  {
+    id: 'fener',
+    width: 13, laps: 3,
+    pts: [
+      [0, 300, 14], [0, 0, 14], [0, -300, 16], [70, -530, 24], [270, -660, 32], [480, -600, 32],
+      [575, -410, 24], [545, -200, 18], [640, -10, 18], [830, 90, 24], [960, 260, 32], [890, 460, 34],
+      [690, 530, 26], [490, 480, 18], [330, 570, 14], [160, 610, 12], [35, 500, 12],
+    ],
+    features: [
+      { type: 'gust', at: 0.075, x: 0, len: 34 }, { type: 'gust', at: 0.235, x: 5, len: 30 },
+      { type: 'gust', at: 0.41, x: -5, len: 30 }, { type: 'gust', at: 0.66, x: 4, len: 30 },
+      { type: 'gust', at: 0.83, x: -4, len: 30 }, { type: 'gap', at: 0.125, len: 34 },
+      { type: 'dock', at: 0.955, x: 7.5, len: 80 },
+    ],
+  },
+  {
+    id: 'burun',
+    width: 12, laps: 3,
+    pts: [
+      [-330, 0, 14], [0, 0, 14], [290, 0, 14], [520, 70, 18], [640, 260, 26], [560, 460, 32],
+      [345, 510, 34], [190, 390, 38], [120, 200, 42], [60, 0, 44], [0, -210, 40], [-95, -410, 34],
+      [-290, -530, 28], [-520, -500, 24], [-650, -330, 22], [-690, -130, 24], [-800, 40, 24],
+      [-850, 240, 20], [-750, 400, 16], [-590, 400, 14], [-500, 240, 14], [-450, 70, 14],
+    ],
+    features: [
+      { type: 'gust', at: 0.09, x: 0, len: 34 }, { type: 'gust', at: 0.3, x: -5, len: 30 },
+      { type: 'gust', at: 0.525, x: 4, len: 30 }, { type: 'gust', at: 0.72, x: -4, len: 28 },
+      { type: 'gust', at: 0.905, x: 4, len: 26 },
+      { type: 'cross', from: 0.385, to: 0.5, dir: 1 }, { type: 'open', from: 0.4, to: 0.485 },
+      { type: 'cross', from: 0.1, to: 0.16, dir: -1 },
+      { type: 'gap', at: 0.62, len: 38 }, { type: 'dock', at: 0.965, x: -7, len: 70 },
+    ],
+    lightning: true,
+  },
+  {
+    id: 'kutup',
+    width: 11.5, laps: 3,
+    pts: [
+      [0, 260, 20], [0, 0, 26], [0, -260, 32], [0, -480, 32], [90, -680, 28], [290, -780, 24],
+      [490, -690, 22], [540, -490, 24], [430, -310, 28], [400, -110, 30], [530, 50, 28],
+      [760, 90, 26], [980, 60, 28], [1180, 130, 32], [1240, 330, 36], [1100, 490, 36],
+      [880, 480, 30], [680, 480, 24], [500, 600, 18], [270, 660, 16], [70, 540, 18],
+    ],
+    features: [
+      { type: 'twist', from: 0.045, to: 0.165, turns: 1 },
+      { type: 'gust', at: 0.03, x: 0, len: 30 }, { type: 'gust', at: 0.295, x: -4, len: 28 },
+      { type: 'gust', at: 0.52, x: 0, len: 34 }, { type: 'gust', at: 0.73, x: 4, len: 28 },
+      { type: 'gust', at: 0.875, x: -4, len: 28 },
+      { type: 'ice', from: 0.335, to: 0.385 }, { type: 'ice', from: 0.655, to: 0.7 }, { type: 'ice', from: 0.9, to: 0.935 },
+      { type: 'gap', at: 0.555, len: 36 }, { type: 'gap', at: 0.785, len: 40 },
+      { type: 'open', from: 0.525, to: 0.6 }, { type: 'dock', at: 0.965, x: 6.5, len: 64 },
+    ],
+  },
+  {
+    id: 'derin',
+    width: 12, laps: 3,
+    pts: [
+      [330, 0, 16], [80, 0, 16], [-180, 0, 15], [-400, -40, 6], [-590, -170, -14], [-680, -370, -30], [-610, -570, -36], [-410, -660, -36],
+      [-200, -580, -34], [-70, -400, -34], [20, -190, -34], [40, 40, -34], [-60, 240, -32], [-240, 350, -20], [-440, 370, 0], [-620, 450, 16],
+      [-660, 620, 24], [-520, 750, 28], [-300, 740, 28], [-90, 640, 26], [150, 610, 24], [380, 560, 22], [560, 400, 20], [590, 190, 18], [490, 40, 16],
+    ],
+    features: [
+      { type: 'tunnel', from: 0.128, to: 0.592 },
+      { type: 'gust', at: 0.06, x: 0, len: 32 }, { type: 'gust', at: 0.2, x: 4, len: 30 }, { type: 'gust', at: 0.335, x: -4, len: 30 },
+      { type: 'gust', at: 0.46, x: 0, len: 36 }, { type: 'gust', at: 0.69, x: -4, len: 28 }, { type: 'gust', at: 0.89, x: 4, len: 28 },
+      { type: 'gap', at: 0.785, len: 38 }, { type: 'dock', at: 0.965, x: 7, len: 66 },
+    ],
+  },
+];
+
+const RAMP = 30, RAMP_H = 2.4;
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+
+function catmull(p0, p1, p2, p3, t) { // merkezcil Catmull-Rom
+  const d = (a, b) => Math.max(1e-4, Math.pow(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), 0.5));
+  const t0 = 0, t1 = d(p0, p1), t2 = t1 + d(p1, p2), t3 = t2 + d(p2, p3), u = lerp(t1, t2, t), o = [0, 0, 0];
+  for (let i = 0; i < 3; i++) {
+    const a1 = (t1 - u) / (t1 - t0) * p0[i] + (u - t0) / (t1 - t0) * p1[i];
+    const a2 = (t2 - u) / (t2 - t1) * p1[i] + (u - t1) / (t2 - t1) * p2[i];
+    const a3 = (t3 - u) / (t3 - t2) * p2[i] + (u - t2) / (t3 - t2) * p3[i];
+    const b1 = (t2 - u) / (t2 - t0) * a1 + (u - t0) / (t2 - t0) * a2;
+    const b2 = (t3 - u) / (t3 - t1) * a2 + (u - t1) / (t3 - t1) * a3;
+    o[i] = (t2 - u) / (t2 - t1) * b1 + (u - t1) / (t2 - t1) * b2;
+  }
+  return o;
+}
+
+export class Track {
+  constructor(def) {
+    this.def = def;
+    const P = def.pts.map((p) => [p[0], p[2], p[1]]), n = P.length;
+    const raw = [], SUB = 60;
+    for (let i = 0; i < n; i++) for (let j = 0; j < SUB; j++)
+      raw.push(catmull(P[(i + n - 1) % n], P[i], P[(i + 1) % n], P[(i + 2) % n], j / SUB));
+    // yay uzunluğuna göre yeniden örnekle
+    const acc = [0];
+    for (let i = 1; i <= raw.length; i++) acc.push(acc[i - 1] + Math.hypot(...sub(raw[i % raw.length], raw[i - 1])));
+    const L = this.length = acc[raw.length], N = this.n = Math.round(L / 4);
+    this.ds = L / N;
+    const pos = []; let k = 0;
+    for (let i = 0; i < N; i++) {
+      const s = i * this.ds;
+      while (acc[k + 1] < s) k++;
+      const t = (s - acc[k]) / (acc[k + 1] - acc[k]), a = raw[k], b = raw[(k + 1) % raw.length];
+      pos.push([lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)]);
+    }
+    const wrap = (i) => (i + N) % N;
+    const T = pos.map((_, i) => norm(sub(pos[wrap(i + 1)], pos[wrap(i - 1)])));
+    let kh = T.map((t, i) => {
+      const d = sub(T[wrap(i + 1)], T[wrap(i - 1)]), R = norm(cross(t, [0, 1, 0]));
+      return dot(d, R) / (2 * this.ds);
+    });
+    kh = kh.map((_, i) => { let s = 0, w = 0; for (let j = -6; j <= 6; j++) { const g = 7 - Math.abs(j); s += kh[wrap(i + j)] * g; w += g; } return s / w; });
+    let bank = kh.map((v) => clamp(v * 62, -0.62, 0.62));
+    bank = bank.map((_, i) => { let s = 0; for (let j = -8; j <= 8; j++) s += bank[wrap(i + j)]; return s / 17; });
+    this.pos = pos; this.T = T; this.k = kh; this.R = []; this.U = []; this.roll = [];
+    const F = this.features = def.features.map((f) => {
+      const o = { ...f };
+      if ('at' in f) { o.s0 = f.at * L; o.s1 = o.s0 + f.len; } else { o.s0 = f.from * L; o.s1 = f.to * L; }
+      return o;
+    });
+    for (let i = 0; i < N; i++) {
+      const s = i * this.ds; let a = bank[i];
+      for (const f of F) if (f.type === 'twist') a += smooth((s - f.s0) / (f.s1 - f.s0)) * TAU * f.turns;
+      const R0 = norm(cross(T[i], [0, 1, 0])), U0 = cross(R0, T[i]), c = Math.cos(a), sn = Math.sin(a);
+      this.R.push([0, 1, 2].map((q) => R0[q] * c - U0[q] * sn));
+      this.U.push([0, 1, 2].map((q) => U0[q] * c + R0[q] * sn));
+      this.roll.push(a);
+    }
+    this.hw = def.width;
+    this.gaps = F.filter((f) => f.type === 'gap');
+    this.pads = F.filter((f) => f.type === 'gust' || f.type === 'dock');
+    this.zones = F.filter((f) => f.from !== undefined);
+  }
+  wrap(s) { s %= this.length; return s < 0 ? s + this.length : s; }
+  /** s konumundaki çerçeve; out yeniden kullanılabilir. */
+  frame(s, out = { p: [0, 0, 0], t: [0, 0, 0], r: [0, 0, 0], u: [0, 0, 0] }) {
+    const f = this.wrap(s) / this.ds, i = Math.floor(f) % this.n, j = (i + 1) % this.n, w = f - Math.floor(f);
+    for (let q = 0; q < 3; q++) {
+      out.p[q] = lerp(this.pos[i][q], this.pos[j][q], w); out.t[q] = lerp(this.T[i][q], this.T[j][q], w);
+      out.r[q] = lerp(this.R[i][q], this.R[j][q], w); out.u[q] = lerp(this.U[i][q], this.U[j][q], w);
+    }
+    return out;
+  }
+  curv(s) { const f = this.wrap(s) / this.ds, i = Math.floor(f) % this.n; return lerp(this.k[i], this.k[(i + 1) % this.n], f - Math.floor(f)); }
+  /** Yol yüzeyinin eksene göre yüksekliği (rampa) ve eğimi; boşlukta null. */
+  surface(s) {
+    s = this.wrap(s);
+    for (const g of this.gaps) {
+      if (s >= g.s0 && s <= g.s1) return null;
+      const d = g.s0 - s;
+      if (d > 0 && d < RAMP) { const t = 1 - d / RAMP; return { y: RAMP_H * t * t, slope: 2 * RAMP_H * t / RAMP }; }
+    }
+    return FLAT;
+  }
+  zone(type, s) { s = this.wrap(s); for (const z of this.zones) if (z.type === type && s >= z.s0 && s <= z.s1) return z; return null; }
+  pad(s, x) { s = this.wrap(s); for (const p of this.pads) if (s >= p.s0 && s <= p.s1 && Math.abs(x - p.x) < 3.2) return p; return null; }
+}
+const FLAT = { y: 0, slope: 0 };

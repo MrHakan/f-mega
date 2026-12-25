@@ -1,1 +1,49 @@
-# f-mega
+# F-MINI: Storm Duel
+
+One-on-one race car duels on roads built above (and under) a stormy sea. Runs in the browser with WebGPU and falls back to WebGL2.
+English and Japanese. An original game: every car, track, picture, sound and tune here is made in code for it.
+
+- **Modes:** duel against the computer, two players on one keyboard (split screen), time trial with a ghost
+- **Tracks:** Lantern Bay, Gale Cape (lightning, crosswind), Aurora Reach (ice, corkscrew), Undertow (undersea glass tunnel)
+- **Cars:** Gull, Manta, Swordfish, Crab
+
+## Controls
+
+| | Solo | Player 1 | Player 2 | Gamepad |
+|---|---|---|---|---|
+| Gas / brake | W S or ↑ ↓ | W S | ↑ ↓ | RT / LT |
+| Steer | A D or ← → | A D | ← → | Left stick |
+| Wind boost | Space | F | L | X |
+| Drift | Shift | G | K | Y |
+| Broadside | Q E | Q E | I O | LB RB |
+| Pause | Esc | Esc | Esc | Start |
+
+Touch buttons appear on phones and tablets.
+
+## Publish on GitHub Pages
+
+There is no build step. In the repository: **Settings → Pages → Build and deployment → Deploy from a branch**, pick the branch and `/ (root)`, then **Save**.
+All paths are relative and every library and font is in the repository, so it works under any address.
+
+## Run locally
+
+```
+npm start        # http://localhost:8080 (needs Python 3)
+npm test         # races the computer drivers on every track, no browser needed
+```
+
+URL options: `?lang=en|ja`, `?webgl` (force WebGL2), `?gfx=high|balanced|light` (graphics: high, balanced, light).
+
+## Where things are
+
+| File | What it does |
+|---|---|
+| `js/config.js` | the game's name |
+| `js/i18n.js` | all text, English and Japanese (run `tools/subset-ja.sh` after changing the Japanese) |
+| `js/track.js` | track shapes and features |
+| `js/sim.js` | driving physics, computer drivers, race rules |
+| `js/road.js`, `js/world.js`, `js/sky.js`, `js/crafts.js`, `js/fx.js` | road, scenery, sky and sea, cars, effects |
+| `js/engine.js` | renderer, split screen, bloom, motion blur |
+| `js/audio.js` | synthesised engine, effects and the 7/8 music |
+
+Libraries: [three.js](https://threejs.org) (MIT). Fonts: Sofia Sans and M PLUS 1p (SIL Open Font License). Licences are next to the files.

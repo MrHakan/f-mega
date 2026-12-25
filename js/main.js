@@ -12,7 +12,7 @@ import { Particles, Trail, Storm, Rings, makeWeather } from './fx.js';
 import { Audio } from './audio.js';
 import { Input } from './input.js';
 import { flagCanvas, plain } from './flags.js';
-import { PILOTS, portrait } from './pilots.js';
+import { PILOTS, portrait, bust } from './pilots.js';
 import { inkify } from './ink.js';
 
 const $ = (id) => document.getElementById(id), body = document.body, Q = new URLSearchParams(location.search);
@@ -266,7 +266,7 @@ function demo() {
   ghost = null; const A = CRAFTS[Math.floor(Math.random() * 2)], B = CRAFTS[2 + Math.floor(Math.random() * 2)]; setCraft(0, A.id); setCraft(1, B.id); if (slots[2]) slots[2].g.visible = false;
   race = new Race(track, [new Racer(track, A, { x: -4, dist: track.length * 0.02 }), new Racer(track, B, { x: 4, dist: track.length * 0.018 })], { laps: 99, countdown: 0 }); race.racers.forEach((r) => (r.v = 90)); pilots = [new Pilot(LEVELS[1], 1), new Pilot(LEVELS[1], 2)]; showCrafts(2); shot = { i: 0, t: 0 };
 }
-function title() { resetDirector(); paused = false; audio.enginesOff(); audio.play('menu'); demo(); go('title'); }
+function title() { const look = ['win', 'calm', 'push']; $('cast').innerHTML = ['vatoz', 'yengec', 'kilic', 'marti'].map((k, i) => bust(k, i === 3 ? 'win' : look[Math.floor(Math.random() * 3)])).join(''); resetDirector(); paused = false; audio.enginesOff(); audio.play('menu'); demo(); go('title'); }
 async function setup() {
   resetDirector(); paused = false; audio.enginesOff(); audio.play('menu'); go('setup'); renderSetup(); race = null; ghost = null; loadTrack(pick.track); garageCrafts();
 }
@@ -312,7 +312,7 @@ function finish() {
   if (tape && newTot) store.set('ghost.' + id, { craft: me.craft.id, tape }); rec[id] = { lap: newLap ? bestLap : b.lap, total: newTot ? bestTot : b.total }; store.set('best', rec);
   const won = order[0] === me; $('resTitle').textContent = two ? T('wins', order[0].name) : T(tape ? (newTot ? 'record' : 'done') : won ? 'win' : 'lose');
   if (order[1]) { const d = order[1].finish !== null ? order[1].finish - order[0].finish : (order[0].dist - order[1].dist) / 100; sub = T('margin', trackName, d.toFixed(2)) + ' '; } else sub = trackName + (lang() === 'ja' ? '。' : '. '); $('resSub').textContent = sub + T('best', fmt(rec[id].total), fmt(rec[id].lap));
-  { const star = two ? order[0] : me, good = two || (tape ? newTot : won), id2 = star.craft.id, set = T(`lines.${id2}.${good ? 'first' : 'last'}`); $('podium').innerHTML = `${portrait(id2, good ? 'win' : tape ? 'calm' : 'lose')}<p><b>${T('pilots.' + id2)[0]}</b>${set[0]}</p>`; if (opt.chat) setTimeout(() => audio.babble(PILOTS[id2].voice, set[0]), 700); }
+  { const star = two ? order[0] : me, good = two || (tape ? newTot : won), id2 = star.craft.id, set = T(`lines.${id2}.${good ? 'first' : 'last'}`); $('hero').innerHTML = bust(id2, good ? 'win' : tape ? 'calm' : 'lose'); $('podium').innerHTML = `${portrait(id2, good ? 'win' : tape ? 'calm' : 'lose')}<p><b>${T('pilots.' + id2)[0]}</b>${set[0]}</p>`; if (opt.chat) setTimeout(() => audio.babble(PILOTS[id2].voice, set[0]), 700); }
   $('resHead').innerHTML = '<th></th>' + order.map((r) => `<th>${r.name}</th>`).join('');
   $('resBody').innerHTML = Array.from({ length: race.laps }, (_, l) => `<tr><td>${T('lapN', l + 1)}</td>${order.map((r) => `<td class="${r.lapTimes[l] === bestLap ? 'best' : ''}">${fmt(r.lapTimes[l])}</td>`).join('')}</tr>`).join('') + `<tr><td>${T('total')}</td>${order.map((r) => `<td>${fmt(r.finish)}</td>`).join('')}</tr>`;
   resetDirector(); audio.sfxPlay(won || two || tape ? 'win' : 'lose'); audio.enginesOff(); shot = { i: 3, t: 0 }; go('result');
@@ -322,6 +322,7 @@ function finish() {
 const MODES = ['duel', 'two', 'time'];
 function seg(el, items, cur, on) { el.innerHTML = items.map(([id, n]) => `<button data-v="${id}" aria-pressed="${id === cur}">${n}</button>`).join(''); el.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; [...el.children].forEach((c) => c.setAttribute('aria-pressed', c === b)); audio.sfxPlay('move'); on(b.dataset.v); }; }
 const paths = TRACKS.map((d) => { const t = new Track(d), b = trackPath(t); return `<svg viewBox="${b.x0 - 40} ${b.z0 - 40} ${b.w + 80} ${b.h + 80}" aria-hidden="true"><path d="M${t.pos.filter((_, i) => i % 4 === 0).map((p) => p[0].toFixed(0) + ' ' + p[2].toFixed(0)).join('L')}Z"/></svg>`; });
+let cheer = -1, cheerT = 0;
 function renderSetup() {
   const two = pick.mode === 'two'; $('setup').classList.toggle('solo', !two);
   seg($('mode'), MODES.map((k) => [k, T(k)]), pick.mode, (v) => { pick.mode = v; renderSetup(); garageCrafts(); $('mode').querySelector('[aria-pressed=true]').focus(); });
@@ -329,8 +330,8 @@ function renderSetup() {
   $('tracks').onclick = (e) => { const b = e.target.closest('button'); if (!b || b.dataset.v === pick.track) return; pick.track = b.dataset.v; [...$('tracks').children].forEach((c) => c.setAttribute('aria-pressed', c === b)); info(); audio.sfxPlay('move'); eng.fx.fadeA.value = 1; setTimeout(() => { loadTrack(pick.track); garageCrafts(); }, 30); };
   const info = () => { const [, lv, blurb] = T('tracks.' + pick.track), b = store.get('best', {})[pick.track]; $('trackInfo').innerHTML = `<b>${lv}</b> ${blurb} ${b ? T('yourBest', fmt(b.total)) : ''}`; }; info();
   $('lvBox').hidden = pick.mode !== 'duel'; seg($('level'), LEVELS.map((l) => [l.id, T('levels.' + l.id)]), pick.level, (v) => (pick.level = v));
-  const el = document.querySelector('.crafts'); el.innerHTML = (two ? [0, 1] : [0]).map((i) => { const c = CRAFTS.find((q) => q.id === pick.craft[i]); return `<div class="craft" data-i="${i}">${two ? `<div class="who">${T('p' + (i + 1))}</div>` : ''}<div class="name">${T('crafts.' + c.id)[0]}</div><div class="face">${portrait(c.id)}<div><b>${T('pilots.' + c.id)[0]}</b><p>${T('pilots.' + c.id)[1]}</p></div></div><div class="bars">${T('stats').map((n, k) => `<span>${n}</span><i style="--v:${c.bars[k] * 10}%"></i>`).join('')}</div><div class="pick"><button data-d="-1" aria-label="${T('prev')}">◀</button><span>${T('crafts.' + c.id)[1]}</span><button data-d="1" aria-label="${T('nextC')}">▶</button></div></div>`; }).join('');
-  el.onclick = (e) => { const b = e.target.closest('[data-d]'); if (!b) return; const i = +b.closest('.craft').dataset.i, k = CRAFTS.findIndex((c) => c.id === pick.craft[i]), d = +b.dataset.d; pick.craft[i] = CRAFTS[(k + d + 4) % 4].id; audio.sfxPlay('move'); renderSetup(); garageCrafts(); el.querySelector(`[data-i="${i}"] [data-d="${d}"]`).focus(); };
+  const el = document.querySelector('.crafts'); el.innerHTML = (two ? [0, 1] : [0]).map((i) => { const c = CRAFTS.find((q) => q.id === pick.craft[i]); return `<div class="craft" data-i="${i}">${two ? `<div class="who">${T('p' + (i + 1))}</div>` : ''}<div class="star">${bust(c.id, cheer === i ? 'win' : 'calm')}<div class="tag"><div class="name">${T('crafts.' + c.id)[0]}</div><p><b>${T('pilots.' + c.id)[0]}</b> ${T('pilots.' + c.id)[1]}</p></div></div><div class="bars">${T('stats').map((n, k) => `<span>${n}</span><i style="--v:${c.bars[k] * 10}%"></i>`).join('')}</div><div class="pick"><button data-d="-1" aria-label="${T('prev')}">◀</button><span>${T('crafts.' + c.id)[1]}</span><button data-d="1" aria-label="${T('nextC')}">▶</button></div></div>`; }).join('');
+  el.onclick = (e) => { const b = e.target.closest('[data-d]'); if (!b) return; const i = +b.closest('.craft').dataset.i, k = CRAFTS.findIndex((c) => c.id === pick.craft[i]), d = +b.dataset.d; pick.craft[i] = CRAFTS[(k + d + 4) % 4].id; audio.sfxPlay('move'); cheer = i; renderSetup(); garageCrafts(); clearTimeout(cheerT); cheerT = setTimeout(() => { const s = document.querySelector(`.craft[data-i="${i}"] .star svg`); cheer = -1; if (s) s.outerHTML = bust(pick.craft[i]); }, 1300); if (opt.chat) audio.babble(PILOTS[pick.craft[i]].voice, T(`lines.${pick.craft[i]}.start`)[0]); el.querySelector(`[data-i="${i}"] [data-d="${d}"]`).focus(); };
 }
 function focusMove(dx, dy) { // ok tuşları ve oyun koluyla menü gezinme
   const top = ['opts', 'help', 'pause', 'result', 'setup', 'title'].map($).find((s) => !s.hidden); if (!top) return; const els = [...top.querySelectorAll('button,input')].filter((e) => e.offsetParent), a = document.activeElement; if (!els.includes(a)) return els[0]?.focus(); if (a.type === 'range' && dx) return;

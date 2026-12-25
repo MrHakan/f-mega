@@ -55,7 +55,7 @@ URL options: `?lang=en|ja`, `?webgl` (force WebGL2), `?gfx=high|balanced|light` 
 | `js/sim.js` | driving physics, computer drivers, race rules |
 | `js/road.js`, `js/world.js`, `js/sky.js`, `js/crafts.js`, `js/fx.js` | road, scenery, sky and sea, cars, effects |
 | `js/engine.js`, `js/ink.js` | renderer, split screen, and the comic look: contour lines, hatching, flat tones, impact frames |
-| `js/pilots.js` | the four pilots, drawn as SVG |
+| `js/pilots.js`, `js/manga.js` | the four pilots, and the pen, hair and eye tools they are drawn with (SVG) |
 | `js/audio.js` | synthesised engine, effects and the 7/8 music |
 
 Libraries: [three.js](https://threejs.org) (MIT). Fonts: Sofia Sans and M PLUS 1p (SIL Open Font License). Licences are next to the files.

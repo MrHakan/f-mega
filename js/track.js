@@ -11,7 +11,7 @@ export const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
     gust  : rüzgâr şeridi (üstünden geçince hız + rüzgâr)
     dock  : gövde onarım şeridi
     gap   : yolun olmadığı bölüm, önünde rampa vardır
-    open  : korkuluksuz bölüm, dışarı çıkan denize düşer
+    open  : korkuluksuz bölüm, dışarı çıkan uçuruma düşer
     cross : yan rüzgâr bölümü (dir: +1 sağa iter)
     ice   : düşük tutunma
     twist : yolun kendi ekseninde tam dönüşü

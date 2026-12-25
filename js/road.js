@@ -2,9 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { positionLocal, Fn, vec3, vec4, float, uv, mix, sin, fract, abs, max, step, positionWorld, cameraPosition, length, mx_noise_float, normalWorld, attribute, hash, floor, texture, vec2 } from 'three/tsl';
 import { smoothstep } from './tsl-util.js';
-import { drawFlag, plain } from './flags.js';
 import { U, PALETTES } from './sky.js';
-import { TITLE } from './config.js';
 import { TUBE_R } from './track.js';
 export { extrude };
 
@@ -60,16 +58,11 @@ function deckTextures(p) {
   const W = 1024, H = 1024;
   const col = canvasTex(W, H, (c) => {
     const r = rng(77); c.fillStyle = p.deck; c.fillRect(0, 0, W, H);
-    if (p.planks) { // ahşap iskele: enine tahtalar
-      const n = 32, h = H / n; for (let y = 0; y < n; y++) { const off = r() * 300; for (let x = -1; x < 4; x++) { const x0 = x * 330 + off, k = r(); c.fillStyle = k > 0.62 ? p.deck2 : p.deck; c.globalAlpha = 0.35 + r() * 0.65; c.fillRect(x0, y * h, 330, h); c.globalAlpha = 0.13; for (let g = 0; g < 5; g++) { c.fillStyle = r() > 0.5 ? '#3a1f0c' : '#ffdca8'; c.fillRect(x0 + r() * 200, y * h + r() * h, 60 + r() * 200, 1.5); } c.globalAlpha = 0.9; c.fillStyle = p.seam; c.fillRect(x0, y * h, 3, h); c.fillRect(x0 + 9, y * h + h * 0.3, 4, 4); c.fillRect(x0 + 9, y * h + h * 0.7, 4, 4); } c.globalAlpha = 0.95; c.fillStyle = p.seam; c.fillRect(0, y * h, W, 3); }
-    }
     const cw = W / 8, rh = H / 8;
-    if (!p.planks) {
     for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { c.globalAlpha = r() * 0.55; c.fillStyle = r() > 0.5 ? p.deck2 : p.deck; c.fillRect(x * cw, y * rh, cw, rh); }
     c.globalAlpha = 0.1; for (let i = 0; i < 260; i++) { c.fillStyle = r() > 0.5 ? '#000' : '#fff'; c.fillRect(r() * W, r() * H, 1 + r() * 3, 40 + r() * 220); }
     c.globalAlpha = 0.75; c.strokeStyle = p.seam; c.lineWidth = 3; c.beginPath();
     for (let x = 1; x < 8; x++) { c.moveTo(x * cw, 0); c.lineTo(x * cw, H); } for (let y = 0; y < 8; y++) { c.moveTo(0, y * rh + 2); c.lineTo(W, y * rh + 2); } c.stroke();
-    }
     c.globalAlpha = 1; c.fillStyle = p.mark; // kenar bandı + orta kesik çizgi
     c.fillRect(46, 0, 14, H); c.fillRect(W - 60, 0, 14, H);
     for (let i = 0; i < 2; i++) { const y = i * H / 2 + 40; c.beginPath(); c.moveTo(W / 2, y); c.lineTo(W / 2 + 13, y + 34); c.lineTo(W / 2 + 13, y + 200); c.lineTo(W / 2 - 13, y + 200); c.lineTo(W / 2 - 13, y + 34); c.fill(); }
@@ -114,27 +107,27 @@ export function buildRoad(track, p) {
   const add = (geo, mat, o = {}) => { const m = new THREE.Mesh(geo, mat); Object.assign(m, { receiveShadow: true }, o); g.add(m); return m; };
 
   // güverte
-  const deck = p.land ? concrete(p) : new THREE.MeshStandardNodeMaterial({ map: deckTextures(p).col, roughness: p.rough, metalness: 0.05 });
+  const deck = p.concrete ? concrete(p) : new THREE.MeshStandardNodeMaterial({ map: deckTextures(p).col, roughness: p.rough, metalness: 0.05 });
   if (wet || p.rough < 0.3) deck.roughnessNode = Fn(() => { const n = mx_noise_float(positionWorld.xz.mul(0.16)).mul(0.5).add(0.5); return mix(float(p.rough * 0.35), float(p.rough * 1.9), smoothstep(0.35, 0.6, n)); })();
   const top = []; for (let i = 0; i <= 8; i++) top.push([-hw + 2 * hw * i / 8, 0]);
   add(extrude(track, top, solid), deck).userData.ink = 0.42;
   const hull = new THREE.MeshStandardNodeMaterial({ color: p.seam, roughness: 0.7, metalness: 0.2, side: THREE.DoubleSide });
-  const hx = p.land ? hw + DRUM * 2 : hw; // the drums stand on a shoulder outside the driving line
+  const hx = p.drums ? hw + DRUM * 2 : hw; // the drums stand on a shoulder outside the driving line
   add(extrude(track, [[hx, 0], [hx + 0.75, -0.55], [hw * 0.5, -2.3], [-hw * 0.5, -2.3], [-hx - 0.75, -0.55], [-hx, 0]], solid), hull);
-  if (p.land) for (const sg of [-1, 1]) add(extrude(track, sg > 0 ? [[hw, 0], [hx, 0]] : [[-hx, 0], [-hw, 0]], solid), deck).userData.ink = 0.42;
+  if (p.drums) for (const sg of [-1, 1]) add(extrude(track, sg > 0 ? [[hw, 0], [hx, 0]] : [[-hx, 0], [-hw, 0]], solid), deck).userData.ink = 0.42;
   // uç kapakları (boşluk ağızları)
   const lip = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(p.glow).multiplyScalar(2.4) });
   for (const [a, b] of gaps) for (const [s, y] of [[a - 0.2, track.surface(a - 0.05)?.y || 0], [b + 0.2, 0]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(hw * 2 + 1.4, 0.32, 0.4), lip); m.applyMatrix4(frameMatrix(track, s, 0, y - 0.1)); g.add(m); }
 
-  // korkuluk: şamandıra renkleri + ışıklı üst boru
+  // korkuluk: iki renkli bloklar + ışıklı üst boru
   const railMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.45, side: THREE.DoubleSide }), k0 = new THREE.Color(p.kerb[0]), k1 = new THREE.Color(p.kerb[1]);
   railMat.colorNode = mix(vec3(k0.r, k0.g, k0.b), vec3(k1.r, k1.g, k1.b), step(0.5, fract(uv().y)));
   const tube = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(p.glow).multiplyScalar(p.glowI) });
-  if (p.land) g.add(drums(track, p, railed));
+  if (p.drums) g.add(drums(track, p, railed));
   for (const sg of [-1, 1]) {
     const prof = [[hw, 0], [hw + 0.08, 0.75], [hw + 0.55, 0.75], [hw + 0.75, -0.55]].map(([x, y]) => [x * sg, y]), t = [[hw + 0.1, 0.75], [hw + 0.12, 0.98], [hw + 0.48, 0.98], [hw + 0.52, 0.75]].map(([x, y]) => [x * sg, y]);
     if (sg > 0) { prof.reverse(); t.reverse(); }
-    if (!p.land) { add(extrude(track, prof, railed, { vScale: 1 / 8 }), railMat); const tm = add(extrude(track, t, railed), tube, { receiveShadow: false }); tm.material.side = THREE.DoubleSide; }
+    if (!p.drums) { add(extrude(track, prof, railed, { vScale: 1 / 8 }), railMat); const tm = add(extrude(track, t, railed), tube, { receiveShadow: false }); tm.material.side = THREE.DoubleSide; }
     if (bare.length) add(extrude(track, [[hw * sg - 0.5, 0.05], [hw * sg + 0.5, 0.05]], bare, { vScale: 1 / 4 }), warnMat());
   }
 
@@ -150,7 +143,7 @@ export function buildRoad(track, p) {
 
   const tun = track.zones.find((z) => z.type === 'tunnel'); if (tun) { const tg = tunnel(track, p, tun); g.userData.leaks = tg.userData.leaks; g.add(tg); }
   if (tz) g.add(pipe(track, p));
-  const roofed = tun || tz; g.add(pylons(track, p), boards(track, p), p.land ? signal(track) : gantry(track, p)); if (!p.land) g.add(lamps(track, p, roofed ? cut(L, [...gaps, ...opens, [roofed.s0, roofed.s1]]) : railed));
+  const roofed = tun || tz; g.add(pylons(track, p), boards(track, p), signal(track)); if (!p.drums) g.add(lamps(track, p, roofed ? cut(L, [...gaps, ...opens, [roofed.s0, roofed.s1]]) : railed));
   g.traverse((m) => { if (m.isMesh) m.frustumCulled = m.isInstancedMesh ? !!m.userData.cull : m.frustumCulled; });
   return g;
 }
@@ -203,19 +196,19 @@ function pipe(track, p) {
 
 const ROOF = 9.2;
 const archProfile = (track, grow = 0, n = 18) => Array.from({ length: n + 1 }, (_, i) => { const a = Math.PI * (1 - i / n), c = Math.cos(a), q = Math.sin(a); return [Math.sign(c) * Math.pow(Math.abs(c), 0.8) * (track.hw + 1.1 + grow), -0.5 + Math.pow(q, 0.8) * (ROOF + 0.5 + grow)]; });
-/** Suya giriş/çıkış bölümleri: denizde delik açılacak kapsüller ve opak kaplama aralıkları */
+/** Where the tunnel goes under ground: a..b is deep enough for glass; holes are the capsules the ground leaves open at both mouths, [ax, az, bx, bz, ay, by] */
 export function tunnelParts(track) {
   const z = track.zones.find((q) => q.type === 'tunnel'); if (!z) return null; const deep = (s) => track.frame(s).p[1] + ROOF < -3.5; let a = z.s0, b = z.s1; while (!deep(a)) a += 4; while (!deep(b)) b -= 4;
-  const holes = []; for (const [s, e] of [[z.s0, a], [b, z.s1]]) { const n = Math.ceil((e - s) / 70); for (let i = 0; i < n; i++) { const p = track.frame(s + (e - s) * i / n).p, q = track.frame(s + (e - s) * (i + 1) / n).p; holes.push([p[0], p[2], q[0], q[2]]); } }
+  const holes = [], D = 150, n = 5; for (const s of [z.s0 - 1, z.s1 + 1 - D]) for (let i = 0; i < n; i++) { const p = track.frame(s + D * i / n).p.slice(), q = track.frame(s + D * (i + 1) / n).p; holes.push([p[0], p[2], q[0], q[2], p[1], q[1]]); }
   return { z, a, b, holes };
 }
-/** Deniz altı cam tüneli: opak giriş rampaları, cam kemer, ışığı ileri akan kaburgalar */
+/** Yeraltı cam tüneli: opak giriş rampaları, cam kemer, ışığı ileri akan kaburgalar */
 function tunnel(track, p, z) {
   const g = new THREE.Group(), { a, b } = tunnelParts(track), add = (geo, mat, o = {}) => { const m = new THREE.Mesh(geo, mat); Object.assign(m, o); g.add(m); return m; };
   const shell = new THREE.MeshStandardNodeMaterial({ roughness: 0.7, side: THREE.DoubleSide }), v = uv().y; shell.colorNode = mix(vec3(0.05, 0.055, 0.12), vec3(0.11, 0.12, 0.26), step(0.5, fract(v.mul(4)))); shell.emissiveNode = vec3(0.35, 1.5, 1.25).mul(smoothstep(0.06, 0.0, abs(fract(uv().x.mul(6)).sub(0.5)))).mul(smoothstep(0.75, 1, fract(v.mul(0.75).sub(U.time.mul(1.7))))).mul(1.4);
   add(extrude(track, archProfile(track, 0.25), [[z.s0, a + 2], [b - 2, z.s1]], { ramp: false }), shell, { userData: { ink: 0.5 } });
-  const glass = new THREE.MeshStandardNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.05, metalness: 0.2 }); glass.colorNode = vec3(0.05, 0.2, 0.24); const seam = smoothstep(0.012, 0.004, abs(fract(uv().x.mul(5)).sub(0.5)));
-  const caust = mx_noise_float(vec3(positionWorld.xz.mul(0.22), U.time.mul(0.6))).abs(), cz = smoothstep(0.09, 0, caust); glass.emissiveNode = vec3(0.1, 0.42, 0.4).mul(cz).mul(0.35).add(vec3(0.05, 0.22, 0.24).mul(seam)); glass.opacityNode = max(seam.mul(0.8), cz.mul(0.16).add(0.1));
+  const glass = new THREE.MeshStandardNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.05, metalness: 0.2 }); glass.colorNode = vec3(0.1, 0.08, 0.2); const seam = smoothstep(0.012, 0.004, abs(fract(uv().x.mul(5)).sub(0.5)));
+  glass.emissiveNode = vec3(0.2, 0.12, 0.32).mul(seam); glass.opacityNode = max(seam.mul(0.8), 0.08);
   add(extrude(track, archProfile(track), [[a, b]], { ramp: false }), glass, { renderOrder: 3 });
   // kaburgalar
   const prof = archProfile(track, 0.05, 22), P = [], I = []; prof.forEach(([x, y], i) => { const [q, w] = [prof[Math.max(0, i - 1)], prof[Math.min(22, i + 1)]], dx = w[0] - q[0], dy = w[1] - q[1], l = Math.hypot(dx, dy), nx = dy / l, ny = -dx / l; for (const [o, d] of [[-0.22, -0.3], [-0.22, 0.3], [0.3, 0.3], [0.3, -0.3]]) P.push(x - nx * o, y - ny * o, d); if (i) for (let k = 0; k < 4; k++) { const c = (i - 1) * 4 + k, e = (i - 1) * 4 + (k + 1) % 4; I.push(c, c + 4, e, e, c + 4, e + 4); } });
@@ -229,7 +222,7 @@ function tunnel(track, p, z) {
   return g;
 }
 
-/** Gerilim arttıkça cam çatlar, su fışkırır. Her birinin eşiği (thr) vardır; U.storm eşiği geçince belirir. */
+/** Gerilim arttıkça cam çatlar, kum dökülür. Her birinin eşiği (thr) vardır; U.storm eşiği geçince belirir. */
 function breach(track, g, a, b) {
   const r = rng(4242), prof = archProfile(track, -0.12, 40), leaks = [], n = 64, m = new THREE.Matrix4(), q = new THREE.Matrix4();
   const tex = canvasTex(512, 512, (c) => {
@@ -248,13 +241,13 @@ function breach(track, g, a, b) {
     const f = track.frame(s); jet(path, 0.16, 2.1, new THREE.Vector3(...f.t), t); jet(path, 0.16, 1.5, new THREE.Vector3(...f.r), t); pools.push([s, px, 4.5 + r() * 3.5, t]);
   }
   plane.setAttribute('thr', new THREE.InstancedBufferAttribute(thr, 1)); const T = attribute('thr', 'float'), grow = smoothstep(0, 0.1, U.storm.sub(T)), cu = uv().sub(0.5).div(grow.mul(0.75).add(0.25)), inside = step(abs(cu.x), 0.5).mul(step(abs(cu.y), 0.5)), ink = texture(tex, cu.add(0.5)).a;
-  cm.colorNode = vec3(1.3, 2.3, 2.3); cm.opacityNode = ink.mul(inside).mul(step(0.001, grow)).mul(0.9); im.frustumCulled = false; im.renderOrder = 4; g.add(im);
+  cm.colorNode = vec3(2.2, 1.9, 2.3); cm.opacityNode = ink.mul(inside).mul(step(0.001, grow)).mul(0.9); im.frustumCulled = false; im.renderOrder = 4; g.add(im);
   const jg = new THREE.BufferGeometry(); jg.setAttribute('position', new THREE.Float32BufferAttribute(JP, 3)); jg.setAttribute('uv', new THREE.Float32BufferAttribute(JU, 2)); jg.setAttribute('thr', new THREE.Float32BufferAttribute(JT, 1)); jg.setIndex(JI);
   const jm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }), on = smoothstep(0.03, 0.12, U.storm.sub(T)), str = mx_noise_float(vec2(uv().x.mul(5).add(T.mul(90)), uv().y.mul(4.5).sub(U.time.mul(7)))).mul(0.5).add(0.5);
-  jm.colorNode = mix(vec3(0.45, 0.95, 0.98), vec3(1.7, 2, 2), str); jm.opacityNode = on.mul(smoothstep(0.5, 0.1, abs(uv().x.sub(0.5)))).mul(str.mul(0.75).add(0.12)).mul(uv().y.mul(-0.45).add(1)); const js = new THREE.Mesh(jg, jm); js.renderOrder = 5; js.frustumCulled = false; g.add(js);
-  const pg = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), pt = new Float32Array(pools.length), pm = flat(new THREE.MeshStandardNodeMaterial({ transparent: true, depthWrite: false, roughness: 0.03, metalness: 0.1 })), pi = new THREE.InstancedMesh(pg, pm, pools.length);
+  jm.colorNode = mix(vec3(0.5, 0.26, 0.1), vec3(1.5, 0.95, 0.42), str); jm.opacityNode = on.mul(smoothstep(0.5, 0.1, abs(uv().x.sub(0.5)))).mul(str.mul(0.75).add(0.12)).mul(uv().y.mul(-0.45).add(1)); const js = new THREE.Mesh(jg, jm); js.renderOrder = 5; js.frustumCulled = false; g.add(js);
+  const pg = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), pt = new Float32Array(pools.length), pm = flat(new THREE.MeshStandardNodeMaterial({ transparent: true, depthWrite: false, roughness: 0.95 })), pi = new THREE.InstancedMesh(pg, pm, pools.length);
   pools.forEach(([s, x, size, t], i) => { frameMatrix(track, s, x * 0.9, 0.06, m); pi.setMatrixAt(i, m.multiply(q.makeScale(size, 1, size * 1.7))); pt[i] = t; }); pg.setAttribute('thr', new THREE.InstancedBufferAttribute(pt, 1));
-  const d = uv().sub(0.5).length().mul(2), nz = mx_noise_float(positionWorld.xz.mul(0.4)).mul(0.3), rip = smoothstep(0.75, 1, sin(d.mul(26).sub(U.time.mul(11)))); pm.colorNode = vec3(0.05, 0.16, 0.2); pm.emissiveNode = vec3(0.1, 0.5, 0.48).mul(rip).mul(float(1).sub(d).max(0)); pm.opacityNode = on.mul(smoothstep(1, 0.72, d.add(nz))).mul(0.72); pi.renderOrder = 3; pi.frustumCulled = false; g.add(pi);
+  const d = uv().sub(0.5).length().mul(2), nz = mx_noise_float(positionWorld.xz.mul(0.4)).mul(0.3); pm.colorNode = mix(vec3(0.55, 0.3, 0.12), vec3(0.8, 0.5, 0.22), step(0, mx_noise_float(positionWorld.xz.mul(1.6)))); pm.opacityNode = on.mul(smoothstep(1, 0.72, d.add(nz))); pi.renderOrder = 3; pi.frustumCulled = false; g.add(pi);
   return leaks;
 }
 
@@ -264,18 +257,16 @@ function pylons(track, p) {
     const s = (i + 0.5) / n * L, f = track.frame(s); if (f.u[1] < 0.75) continue;
     if (track.gaps.some((q) => s > q.s0 - 6 && s < q.s1 + 6) || track.zone('tunnel', s)) continue;
     let ok = true; for (let j = 0; j < track.n; j += 3) { const q = track.pos[j]; if (q[1] < f.p[1] - 8 && Math.hypot(q[0] - f.p[0], q[2] - f.p[2]) < track.hw + 7) { ok = false; break; } }
-    if (ok) spots.push(f.p.concat(Math.atan2(f.t[0], f.t[2])));
+    if (ok) spots.push(s);
   }
   const g = new THREE.Group(), mat = new THREE.MeshStandardNodeMaterial({ color: p.seam, roughness: 0.85 }), d = new THREE.Object3D();
-  const col = new THREE.CylinderGeometry(1.5, 2.6, 1, 10), arm = new THREE.CylinderGeometry(track.hw * 0.62, 1.4, 1, 6), foot = new THREE.CylinderGeometry(4.2, 5.2, 1, 12);
-  const A = new THREE.InstancedMesh(col, mat, spots.length), B = new THREE.InstancedMesh(arm, mat, spots.length), C = new THREE.InstancedMesh(foot, mat, spots.length);
-  spots.forEach(([x, y, z, a], i) => {
-    d.rotation.set(0, a, 0);
-    d.position.set(x, (y - 5) / 2 - 3, z); d.scale.set(1, y - 5 + 6, 1); d.updateMatrix(); A.setMatrixAt(i, d.matrix);
-    d.position.set(x, y - 4.2, z); d.scale.set(1, 4.2, 0.32); d.updateMatrix(); B.setMatrixAt(i, d.matrix);
-    d.position.set(x, 0.6, z); d.scale.set(1, 3.4, 1); d.updateMatrix(); C.setMatrixAt(i, d.matrix);
+  const col = new THREE.CylinderGeometry(1.5, 2.6, 1, 10), arm = new THREE.CylinderGeometry(track.hw * 0.62, 1.4, 1, 6), F = new THREE.Matrix4(), v = new THREE.Vector3();
+  const A = new THREE.InstancedMesh(col, mat, spots.length), B = new THREE.InstancedMesh(arm, mat, spots.length);
+  spots.forEach((s, i) => { // the arm leans with the road, or its end would poke through a banked bend
+    B.setMatrixAt(i, frameMatrix(track, s, 0, -4.2, F).scale(v.set(1, 4.2, 0.32)));
+    v.setFromMatrixPosition(frameMatrix(track, s, 0, -5.6, F)); d.position.set(v.x, v.y / 2 - 4, v.z); d.scale.set(1, v.y + 8, 1); d.updateMatrix(); A.setMatrixAt(i, d.matrix);
   });
-  g.add(A, B, C); return g;
+  g.add(A, B); return g;
 }
 
 function lamps(track, p, ranges) {
@@ -303,18 +294,4 @@ function boards(track, p) {
   return g;
 }
 
-function gantry(track, p) {
-  const g = new THREE.Group(), hw = track.hw, name = plain(TITLE), mat = new THREE.MeshStandardNodeMaterial({ color: '#e9e2d0', roughness: 0.5 }), dark = new THREE.MeshStandardNodeMaterial({ color: '#1c2530', roughness: 0.5, metalness: 0.4 });
-  const mast = (x) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.6, 19, 10), mat); m.position.set(x, 8.4, 0); m.castShadow = true; g.add(m); const b = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.4, 3), dark); b.position.set(x, 0, 0); g.add(b); };
-  mast(-hw - 2.6); mast(hw + 2.6);
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(hw * 2 + 7, 0.36, 0.36), dark); beam.position.y = 15.6; g.add(beam);
-  const S = 256, tex = canvasTex(S * name.length, S, (c) => [...name].forEach((ch, i) => drawFlag(c, ch, i * S, 0, S)));
-  const size = Math.min(4.1, (hw * 2) / (name.length * 1.12)), step_ = size * 1.12, fg = new THREE.BufferGeometry(), P = [], T = [], I = [], F = [];
-  [...name].forEach((_, i) => { const x0 = (i - name.length / 2) * step_ + step_ * 0.05, q = 8; for (let a = 0; a <= q; a++) for (let b = 0; b <= q; b++) { P.push(x0 + size * a / q, 15.3 - size * b / q, 0); T.push((i + a / q) / name.length, 1 - b / q); F.push(b / q); } const o = i * (q + 1) * (q + 1); for (let a = 0; a < q; a++) for (let b = 0; b < q; b++) { const k = o + a * (q + 1) + b; I.push(k, k + 1, k + q + 1, k + 1, k + q + 2, k + q + 1); } });
-  fg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); fg.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); fg.setAttribute('loose', new THREE.Float32BufferAttribute(F, 1)); fg.setIndex(I); fg.computeVertexNormals();
-  const fm = new THREE.MeshStandardNodeMaterial({ map: tex, transparent: false, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.85, emissiveMap: tex, emissive: '#fff', emissiveIntensity: 0.28 });
-  fm.positionNode = Fn(() => { const q = attribute('position', 'vec3'), l = attribute('loose', 'float'); return q.add(vec3(0, 0, sin(q.x.mul(1.9).sub(U.time.mul(5))).mul(0.32).add(sin(q.y.mul(1.4).add(U.time.mul(3.4))).mul(0.2)).mul(l))); })();
-  const flags = new THREE.Mesh(fg, fm); flags.frustumCulled = false; g.add(flags);
-  g.applyMatrix4(frameMatrix(track, 4, 0, 0)); return g;
-}
 export { rng, canvasTex, PALETTES };

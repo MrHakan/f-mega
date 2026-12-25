@@ -1,4 +1,4 @@
-// Başsız yarış testi: yapay zekâ her pisti, her tekneyle bitirebiliyor mu? → npm test
+// Başsız yarış testi: yapay zekâ her pisti, her arabayla bitirebiliyor mu? → npm test
 import assert from 'node:assert';
 import { TRACKS, Track, TUBE_W } from '../js/track.js';
 import { CRAFTS, LEVELS, NO_INPUT, Racer, Pilot, Race } from '../js/sim.js';

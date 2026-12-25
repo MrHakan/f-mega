@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>F-MINI</title>
-<meta name="description" content="One-on-one race car duels on roads built above a stormy sea. Play in the browser, solo or two players on one keyboard.">
+<meta name="description" content="One-on-one race car duels on roads through canyons, storms and a dead city. Play in the browser, solo or two players on one keyboard.">
 <meta name="theme-color" content="#0f2547">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/sofia-sans-extra-condensed-latin-900-italic.woff2" as="font" type="font/woff2" crossorigin>
@@ -18,7 +18,7 @@
 <i class="bar" aria-hidden="true"></i><i class="bar low" aria-hidden="true"></i>
 <canvas id="map" width="320" height="320" aria-hidden="true"></canvas>
 
-<div id="start" aria-live="polite"><div class="lights"></div><div class="gauge"><i></i><b></b></div><p></p></div>
+<div id="start" aria-live="polite"><div class="lights"><i></i><i></i><i></i></div><div class="gauge"><i></i><b></b></div><p></p></div>
 
 <div id="touch">
   <button data-t="left" data-al="left">◀</button><button data-t="right" data-al="right">▶</button>
@@ -27,10 +27,9 @@
 <button id="pauseBtn" data-al="pause"><i></i><i></i></button>
 
 <main>
-  <section id="load"><p id="loadMsg" data-i="loading">Raising the flags…</p></section>
+  <section id="load"><p id="loadMsg" data-i="loading">Warming up the engines…</p></section>
 
   <section id="title" hidden>
-    <div class="hoist" aria-hidden="true"></div>
     <div class="cast" id="cast" aria-hidden="true"></div>
     <div class="mark"><h1 id="logo"></h1><p id="sub" data-i="sub"></p></div>
     <nav>

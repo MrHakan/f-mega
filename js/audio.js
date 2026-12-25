@@ -37,7 +37,7 @@ export class Audio {
     clearInterval(this.timer); this.timer = setInterval(() => this.sched(), 30);
   }
   stop() { clearInterval(this.timer); this.song = null; this.want = null; }
-  /** Deniz altında müzik boğuklaşır */
+  /** Yeraltında müzik boğuklaşır */
   under(k) { this.uk = k; this.tone_(); }
   duck(on) { if (this.c) this.master.threshold.setTargetAtTime(on ? -40 : -14, this.c.currentTime, 0.1); }
   /** Yarışın gerilimi 0..1: müzik hızlanır, son turda ton yükselir, davul sıklaşır */
@@ -94,9 +94,8 @@ export class Audio {
       case 'pass': N(700, 0.6, 0.7, 'bandpass', 3600); this.tone(420, 190, 0.5, 0.08, 'sawtooth'); break;
       case 'crack': N(6200, 0.09, 0.9, 'highpass'); [0.04, 0.09, 0.17, 0.24].forEach((d) => this.hit(t + d, 3800 + Math.random() * 3000, 0.06, 0.5, this.sfx, 'bandpass')); this.tone(1900, 700, 0.12, 0.08, 'triangle', 0.03); this.tone(70, 30, 0.9, 0.55, 'sine'); break;
       case 'creak': [0, 0.35, 0.8].forEach((d, i) => this.tone(92 - i * 11, 61 - i * 6, 0.7, 0.12, 'sawtooth', d)); N(180, 1.6, 0.5, 'lowpass', 60); break;
-      case 'whale': this.tone(210, 92, 1.5, 0.11, 'sine'); this.tone(96, 172, 1.7, 0.1, 'sine', 1.1); break;
       case 'rumble': N(130, 3.2, 0.7, 'lowpass', 40); break;
-      case 'foghorn': this.horn(98, 1.7, 0.3); this.horn(73.4, 1.7, 0.24); break;
+      case 'bell': [0, 0.2, 0.4, 0.6].forEach((d) => { this.tone(1318, 1312, 0.5, 0.13, 'triangle', d); this.tone(3560, 3540, 0.22, 0.05, 'sine', d); }); break; // last lap
       case 'slowin': this.tone(300, 60, 0.5, 0.22, 'sine'); N(3000, 0.4, 0.25, 'bandpass', 300); break;
       case 'scrape': N(3800, 0.12, 0.16, 'bandpass'); break;
       case 'jump': N(700, 0.7, 0.3, 'bandpass', 1600); break;

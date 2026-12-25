@@ -5,7 +5,6 @@ import * as THREE from 'three/webgpu';
 import { Fn, vec3, float, mix, step, abs, positionGeometry, uniform, uv, mx_noise_float, vec2, fract, texture } from 'three/tsl';
 import { smoothstep } from './tsl-util.js';
 import { U } from './sky.js';
-import { drawFlag } from './flags.js';
 
 const H = (h) => { const c = new THREE.Color(h); return vec3(c.r, c.g, c.b); };
 const cat = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
@@ -74,7 +73,7 @@ function livery(o) {
   for (const s of [-1, 1]) {
     at(s * o.nx, -0.05, s * Math.PI / 2, () => text(o.no, 0.34, INKC, null)); // shoulder numbers
     for (let i = 0; i < 3; i++) at(s * (o.nx - 0.03), 0.62 + i * 0.12, 0, () => path([[-0.17, -0.028], [0.17, -0.028], [0.17, 0.028], [-0.17, 0.028]], INKC)); // vents
-    at(s * 0.98, 1.62, 0, () => { c.translate(-0.13, -0.13); drawFlag(c, o.flag, 0, 0, 0.26); c.strokeStyle = INKC; c.lineWidth = 0.018; c.strokeRect(0, 0, 0.26, 0.26); }); // each car's own signal flag
+    at(s * 0.98, 1.62, 0, () => path([[0.05, -0.17], [-0.1, 0.03], [-0.01, 0.03], [-0.05, 0.17], [0.1, -0.04], [0.01, -0.04]], o.rod, INKC, 0.022)); // bolt
     at(s * 0.2, 1.62, 0, () => path([[-0.012, -0.6], [0.012, -0.6], [0.012, 0.6], [-0.012, 0.6]], 'rgba(16,10,18,.5)'));
   }
   at(0, 2.02, 0, () => text(o.no, 0.36, INKC)); // spine number, read from behind
@@ -110,23 +109,23 @@ function chassis(add, P, o) {
   P.tips.push([tip[0], tip[1], tip[2] + 0.35], [-tip[0], tip[1], tip[2] + 0.35]);
 }
 const BUILD = {
-  marti: (add, P) => chassis(add, P, { // Gull: cobalt, wing cranked like a gull's
-    col: '#2468e6', rod: '#ff9a2a', spike: '#e6ebf2', no: '04', flag: 'M', plate: -1.98, nx: 0.7, pilot: ['#fbf8ef', '#ff9a2a', '#e9e2d0'],
+  marti: (add, P) => chassis(add, P, { // Kestrel: cobalt, wing cranked like a falcon's
+    col: '#2468e6', rod: '#ff9a2a', spike: '#e6ebf2', no: '04', plate: -1.98, nx: 0.7, pilot: ['#fbf8ef', '#ff9a2a', '#e9e2d0'],
     wing: { span: 1.62, le: [[0, 0.62], [0.4, 0.82], [1, 1.4]], te: [[0, 2.5], [0.28, 1.95], [0.6, 1.86], [1, 2.1]], y: [[0, 0.8], [0.45, 1.0], [0.8, 0.94], [1, 0.8]] },
     front: [[0, -0.4, -4.05, 0.62, 0.04], [0.7, -0.37, -3.94, 0.56, 0.04], [1.42, -0.42, -3.66, 0.4, 0.03]],
   }),
-  vatoz: (add, P) => chassis(add, P, { // Manta: jade, the widest shoulders and long swept tips
-    col: '#1fd873', rod: '#7a35d8', spike: '#cfd6de', no: '61', flag: 'V', plate: -1.94, nx: 0.76, wide: 1.1, shoulder: 0.14, pilot: ['#7a35d8', '#d9ffe6', '#4b2a86'],
+  vatoz: (add, P) => chassis(add, P, { // Viper: jade, the widest shoulders and long swept tips
+    col: '#1fd873', rod: '#7a35d8', spike: '#cfd6de', no: '61', plate: -1.94, nx: 0.76, wide: 1.1, shoulder: 0.14, pilot: ['#7a35d8', '#d9ffe6', '#4b2a86'],
     wing: { span: 1.7, le: [[0, 0.55], [0.4, 0.86], [1, 1.62]], te: [[0, 2.5], [0.25, 1.9], [0.6, 1.95], [1, 2.46]], y: [[0, 0.84], [0.5, 0.9], [1, 0.8]] },
     front: [[0, -0.4, -4.05, 0.66, 0.04], [0.8, -0.4, -3.86, 0.52, 0.04], [1.46, -0.38, -3.5, 0.34, 0.03]],
   }),
-  kilic: (add, P) => chassis(add, P, { // Swordfish: saffron, a needle of a nose and a dorsal fin
-    col: '#ffb70a', rod: '#1d3f8f', spike: '#dfe6ee', no: '09', flag: 'K', plate: -2.1, nx: 0.64, wide: 0.88, nose: -4.55, pilot: ['#1d3f8f', '#fbf8ef', '#e9e2d0'], tyres: { fw: 0.54, rw: 0.74, fz: -2.2 },
+  kilic: (add, P) => chassis(add, P, { // Rapier: saffron, a needle of a nose and a dorsal fin
+    col: '#ffb70a', rod: '#1d3f8f', spike: '#dfe6ee', no: '09', plate: -2.1, nx: 0.64, wide: 0.88, nose: -4.55, pilot: ['#1d3f8f', '#fbf8ef', '#e9e2d0'], tyres: { fw: 0.54, rw: 0.74, fz: -2.2 },
     wing: { span: 1.5, le: [[0, 0.7], [0.4, 0.98], [1, 1.5]], te: [[0, 2.55], [0.25, 1.95], [0.6, 1.9], [1, 2.0]], y: [[0, 0.8], [0.6, 0.86], [1, 1.02]] },
     front: [[0, -0.4, -4.3, 0.6, 0.04], [0.7, -0.4, -4.06, 0.46, 0.035], [1.36, -0.36, -3.7, 0.28, 0.03]], extra: [[[0.02, 0.86, 0.75, 1.5, 0.035], [0.02, 1.12, 1.15, 1.2, 0.03], [0.01, 1.36, 1.75, 0.6, 0.02]].map(([x, y, z, c, t]) => [x, y, z, c, t])],
   }),
-  yengec: (add, P) => chassis(add, P, { // Crab: crimson, blunt wing, pincers for a front wing, the fattest slicks
-    col: '#d9184a', rod: '#2f4fd0', spike: '#eebb3c', no: '33', flag: 'B', plate: -1.94, nx: 0.72, wide: 1.04, shoulder: 0.2, pilot: ['#ffe9cf', '#d9184a', '#c9a878'], tyres: { fr: 0.6, fw: 0.68, rr: 0.7, rw: 0.88 },
+  yengec: (add, P) => chassis(add, P, { // Mammoth: crimson, blunt wing, tusks for a front wing, the fattest slicks
+    col: '#d9184a', rod: '#2f4fd0', spike: '#eebb3c', no: '33', plate: -1.94, nx: 0.72, wide: 1.04, shoulder: 0.2, pilot: ['#ffe9cf', '#d9184a', '#c9a878'], tyres: { fr: 0.6, fw: 0.68, rr: 0.7, rw: 0.88 },
     wing: { span: 1.66, le: [[0, 0.6], [0.4, 0.74], [0.8, 0.98], [1, 1.34]], te: [[0, 2.5], [0.24, 2.0], [0.6, 1.92], [0.9, 2.14], [1, 1.9]], y: [[0, 0.88], [0.5, 0.94], [1, 0.9]] },
     front: [[0, -0.4, -4.02, 0.64, 0.045], [0.75, -0.4, -4.0, 0.62, 0.045], [1.3, -0.4, -4.12, 0.56, 0.04], [1.5, -0.4, -4.2, 0.3, 0.03]],
   }),

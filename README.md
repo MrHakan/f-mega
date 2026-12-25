@@ -1,16 +1,16 @@
 # F-MINI: Storm Duel
 
-One-on-one race car duels on roads built above (and under) a stormy sea. Drawn like an inked comic, in real time. Runs in the browser with WebGPU and falls back to WebGL2.
-English and Japanese. An original game: every car, track, picture, sound and tune here is made in code for it.
+One-on-one race car duels on roads through canyons, storms, ice and a dead city. Drawn like an inked comic, in real time. Runs in the browser with WebGPU and falls back to WebGL2.
+English and Japanese. An original game: every car, track, sound and tune here is made in code for it. The pilot pictures were drawn with an AI image model (gpt-image-2).
 
 - **Modes:** duel against the computer, two players on one keyboard (split screen), time trial with a ghost
-- **Tracks:** Red Drop (a dark pipe you can drive all the way round, a shortcut off the edge), Lantern Bay, Gale Cape (lightning, crosswind), Aurora Reach (ice, corkscrew), Undertow (undersea glass tunnel)
-- **Cars:** Gull, Manta, Swordfish, Crab. Wedge-nosed open-wheelers with hoop wings, fat slicks and spiked hubs
+- **Tracks:** Red Drop (a dark pipe you can drive all the way round, a shortcut off the edge), Copper Canyon (wide bends between cliffs), Gale Ridge (lightning, crosswind), Aurora Pass (ice, corkscrew), Deep Vein (glass tunnel through a crystal cave)
+- **Cars:** Kestrel, Viper, Rapier, Mammoth. Wedge-nosed open-wheelers with hoop wings, fat slicks and spiked hubs
 
 ## Pilots and weather
 
-Each car has its own pilot: Mira Halden (Gull), Idris Vale (Manta), Lorcan Vey (Swordfish) and Nana Bruk (Crab). They cut in at key moments and can be turned off in Settings.
-The weather worsens with every lap. On the last lap the music speeds up, and in Undertow the tunnel glass cracks and starts to leak.
+Each car has its own pilot: Mira Halden (Kestrel), Idris Vale (Viper), Lorcan Vey (Rapier) and Nana Bruk (Mammoth). They cut in at key moments and can be turned off in Settings.
+The weather worsens with every lap. On the last lap the music speeds up, and in Deep Vein the tunnel glass cracks and sand pours in.
 
 ## Wheel lock
 
@@ -36,7 +36,7 @@ A cracked concrete road lined with oil drums, through a ruined city under a red 
 | Steer | A D or ← → | A D | ← → | Left stick |
 | Wind boost | Space | F | L | X |
 | Drift | Shift | G | K | Y |
-| Broadside | Q E | Q E | I O | LB RB |
+| Side slam | Q E | Q E | I O | LB RB |
 | Whirl | C or Enter | R | U | B |
 | Pause | Esc | Esc | Esc | Start |
 
@@ -65,9 +65,9 @@ URL options: `?lang=en|ja`, `?webgl` (force WebGL2), `?gfx=high|balanced|light` 
 | `js/i18n.js` | all text, English and Japanese (run `tools/subset-ja.sh` after changing the Japanese) |
 | `js/track.js` | track shapes and features |
 | `js/sim.js` | driving physics, computer drivers, race rules |
-| `js/road.js`, `js/world.js`, `js/sky.js`, `js/crafts.js`, `js/fx.js` | road, scenery, sky and sea, cars, effects |
+| `js/road.js`, `js/waste.js`, `js/world.js`, `js/sky.js`, `js/crafts.js`, `js/fx.js` | road, ground, scenery, sky, cars, effects |
 | `js/engine.js`, `js/ink.js` | renderer, split screen, and the comic look: contour lines, hatching, flat tones, impact frames |
-| `js/pilots.js`, `js/manga.js` | the four pilots, and the pen, hair and eye tools they are drawn with (SVG) |
+| `js/pilots.js`, `img/pilots/` | the four pilots: cards, voices, and one picture per mood (calm, push, win, lose) |
 | `js/audio.js` | synthesised engine, effects and the 7/8 music |
 
 Libraries: [three.js](https://threejs.org) (MIT). Fonts: Sofia Sans and M PLUS 1p (SIL Open Font License). Licences are next to the files.

@@ -11,7 +11,7 @@
 @font-face{font-family:DeckJP;font-weight:500;font-display:swap;src:url(../fonts/mplus1p-500-subset.woff2) format("woff2")}
 @font-face{font-family:DeckJP;font-weight:700;font-display:swap;src:url(../fonts/mplus1p-700-subset.woff2) format("woff2")}
 
-:root{--navy:#0f2547;--ink:#0a1830;--bone:#fbf8ef;--yellow:#ffc917;--red:#d7263d;--blue:#1546a0;--sea:#19c9bd;
+:root{--navy:#0f2547;--ink:#0a1830;--bone:#fbf8ef;--yellow:#ffc917;--red:#d7263d;--blue:#1546a0;--teal:#19c9bd;
   --tail:polygon(0 0,100% 0,calc(100% - .55em) 50%,100% 100%,0 100%);--pad:max(18px,env(safe-area-inset-left));color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0;overflow:hidden;background:var(--ink);color:var(--bone);font:500 17px/1.45 Deck,DeckJP,"Arial Narrow",sans-serif;-webkit-user-select:none;user-select:none;touch-action:manipulation;overscroll-behavior:none}
@@ -39,9 +39,6 @@ button:disabled{opacity:.4;cursor:default}
 #sub{font:italic 900 clamp(26px,5vmin,52px)/1 Hoist,HoistJP,sans-serif;color:var(--yellow);margin-top:.5em}
 #title nav{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
 #title .go{font-size:38px;min-height:70px;padding-right:62px}
-.hoist{position:absolute;top:0;right:max(16px,4vw);width:clamp(56px,13vmin,132px);display:flex;flex-direction:column;gap:1.4vmin;padding-top:3vh}
-.hoist::before{content:"";position:absolute;left:-3px;top:0;bottom:-6vh;width:3px;background:var(--bone)}
-.hoist canvas{width:100%;display:block;transform-origin:0 50%;animation:wave 1.7s ease-in-out infinite alternate}
 @keyframes wave{from{transform:perspective(500px) rotateY(-9deg) skewY(-3deg)}to{transform:perspective(500px) rotateY(24deg) skewY(4deg)}}
 
 /* Hazırlık */
@@ -67,7 +64,7 @@ legend{font-size:26px;line-height:1;padding:0 0 8px}
 .craft .pick{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;gap:8px;text-align:center;background:var(--ink);border-radius:3px}
 .craft .pick button{min-height:52px;font-size:20px;padding:0}
 .bars{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;align-items:center;font-size:15px;background:var(--ink);padding:12px;border-radius:3px}
-.bars i{height:10px;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 3px),var(--ink) calc(10% - 3px) 10%),linear-gradient(90deg,var(--sea) var(--v),#25406c var(--v))}
+.bars i{height:10px;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 3px),var(--ink) calc(10% - 3px) 10%),linear-gradient(90deg,var(--teal) var(--v),#25406c var(--v))}
 
 /* Yarış göstergeleri */
 #huds{position:fixed;inset:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);pointer-events:none;visibility:hidden}
@@ -81,7 +78,7 @@ legend{font-size:26px;line-height:1;padding:0 0 8px}
 .bl{left:max(18px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));width:min(300px,56cqw)}
 .kmh{font-size:clamp(68px,19cqh,150px);line-height:.72;letter-spacing:-.02em}.kmh small{font-size:.24em;letter-spacing:0;margin-left:.25em}
 .meter{position:relative;height:18px;margin-top:14px;background:rgba(10,24,48,.72);transform:skewX(-12deg)}
-.meter i{position:absolute;inset:0;transform-origin:0 50%;background:var(--sea)}
+.meter i{position:absolute;inset:0;transform-origin:0 50%;background:var(--teal)}
 .meter::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),rgba(10,24,48,.85) calc(10% - 2px) 10%)}
 .meter.wind::before{content:"";position:absolute;z-index:1;left:35%;top:-5px;bottom:-5px;width:4px;background:var(--red)}.meter.wind.arm::before{background:var(--bone)}
 .meter.full i{background:var(--yellow)}.meter.hull{height:9px;margin-top:5px}.meter.hull i{background:var(--bone)}.meter.hull.low i{background:var(--red)}
@@ -95,7 +92,7 @@ legend{font-size:26px;line-height:1;padding:0 0 8px}
 .two .kmh{font-size:clamp(48px,12cqh,96px)}.two .bl{width:min(230px,44cqw)}
 .two .tr{right:18px}.two .hud:last-child .tr{right:74px}
 #start{position:fixed;left:50%;top:16vh;transform:translateX(-50%);width:min(460px,84vw);display:none;gap:12px;text-align:center;font-weight:700;pointer-events:none}
-.lights{display:flex;gap:10px;justify-content:center}.lights canvas{width:min(84px,20vw);transform:translateY(-140%);opacity:0;transition:transform .22s cubic-bezier(.2,1.6,.4,1),opacity .1s}.lights canvas.on{transform:none;opacity:1}
+.lights{display:flex;gap:10px;justify-content:center}.lights i{width:min(84px,20vw);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 38% 32%,#ff9a8a,var(--red) 45%,#7d0f1c);transform:translateY(-140%);opacity:0;transition:transform .22s cubic-bezier(.2,1.6,.4,1),opacity .1s}.lights i.on{transform:none;opacity:1}#start.go .lights i{background:radial-gradient(circle at 38% 32%,#d6ffd0,#2fd65a 45%,#0b6b2a)}
 .gauge{position:relative;height:22px;background:linear-gradient(90deg,var(--red) 0 64%,var(--bone) 64% 84%,var(--yellow) 84% 100%);transform:skewX(-12deg)}
 .gauge b{position:absolute;top:-7px;bottom:-7px;width:6px;margin-left:-3px;background:var(--ink);outline:2px solid var(--bone);left:0}
 #start p{background:var(--ink);justify-self:center;padding:5px 14px;border-radius:3px}
@@ -127,7 +124,7 @@ body.cine .hud .tl,body.cine .hud .tr,body.cine .hud .bl,body.cine[data-state=ra
 .tug::after{content:"";position:absolute;left:50%;top:-9px;bottom:-9px;width:3px;margin-left:-1px;background:var(--bone)}
 @keyframes push{from{transform:scale(1)}to{transform:scale(1.07)}}
 
-/* Pilot kartları: direğe çekilen flama gibi yandan girer */
+/* Pilot kartları: yandan kayarak girer */
 .pilot{--w:clamp(92px,min(25cqh,21cqw),210px);top:36cqh;left:0;display:flex;align-items:flex-end;gap:12px;transform:translateX(-120%);transition:transform .2s cubic-bezier(.2,1.3,.4,1);max-width:62cqw}
 .pilot.right{left:auto;right:0;flex-direction:row-reverse;transform:translateX(120%);text-align:right}
 .pilot.on{transform:none}
@@ -168,7 +165,7 @@ input[type=range]{width:100%;accent-color:var(--yellow);height:30px}input[type=c
   #setup{grid-template-columns:1fr minmax(0,400px)}#setup .panel{overflow:auto}
   #setup .panel{gap:8px;padding:12px 18px}#setup legend{font-size:20px;padding-bottom:4px}.tracks svg{height:34px}#trackInfo{display:none}.go{min-height:48px;font-size:26px}button{min-height:44px}.bars{display:none}h2{font-size:38px}#logo{font-size:38vh}
 }
-@media(prefers-reduced-motion:reduce){.hoist canvas{animation:none}.msg.show{animation-duration:1.5s;animation-name:fade}@keyframes fade{0%,100%{opacity:0}15%,80%{opacity:1}}}
+@media(prefers-reduced-motion:reduce){.msg.show{animation-duration:1.5s;animation-name:fade}@keyframes fade{0%,100%{opacity:0}15%,80%{opacity:1}}}
 
 /* Japanese runs wider and taller than the condensed Latin */
 :lang(ja) h2{font-size:clamp(30px,5.4vh,46px);line-height:1.1}:lang(ja) legend{font-size:20px}:lang(ja) .go{font-size:24px}:lang(ja) #title .go{font-size:28px}:lang(ja) .craft .name{font-size:clamp(38px,7vmin,64px);line-height:1}:lang(ja) .msg{font-size:clamp(34px,min(11cqh,10cqw),92px);line-height:1.1}:lang(ja) .seg button,:lang(ja) .tracks button{font-size:clamp(12px,3.4vw,15px);letter-spacing:-.04em;white-space:nowrap}:lang(ja) #touch button{font-size:15px;white-space:nowrap}:lang(ja) #sub{font-size:clamp(22px,4vmin,42px)}:lang(ja) #trackInfo,:lang(ja) .tips{word-break:auto-phrase;line-height:1.6}
@@ -200,7 +197,7 @@ legend{color:var(--yellow)}
 .craft .bars,.craft .pick,.craft .face{border:4px solid var(--black);background:#152a63}.craft .face svg{border-right:4px solid var(--black)}
 .podium svg{border:4px solid var(--black)}
 #start p{background:var(--bone);color:var(--black);border:var(--line)}
-.gauge{outline:4px solid var(--black)}.lights canvas{border:4px solid var(--black)}
+.gauge{outline:4px solid var(--black)}.lights i{border:4px solid var(--black)}
 /* pilot: eğik çizgi roman karesi + konuşma balonu */
 .pilot .pic,.pilot.right .pic{clip-path:none;border:5px solid var(--black);border-left:0;transform:skewX(-7deg);box-shadow:7px 7px 0 var(--black);width:calc(var(--w)*1.02)}
 .pilot.right .pic{border:5px solid var(--black);border-right:0;transform:skewX(7deg);box-shadow:-7px 7px 0 var(--black)}
@@ -226,8 +223,8 @@ legend{color:var(--yellow)}
 .cast{position:absolute;right:0;bottom:0;height:min(74vh,56vw);display:flex;align-items:flex-end;pointer-events:none}
 .cast svg{height:88%;width:auto;margin-left:-13vh;transform:scaleX(-1);filter:drop-shadow(-5px 0 0 var(--black))}
 .cast svg:nth-child(2){height:82%}.cast svg:nth-child(3){height:94%}.cast svg:nth-child(4){height:100%;margin-left:-17vh}
-#title .mark,#title nav{position:relative;z-index:1}#title .hoist{right:auto;left:max(16px,2vw);width:clamp(40px,8vmin,84px);flex-direction:row;padding:0;top:3vh;gap:0;width:auto}
-#title .hoist::before{left:0;right:-6vw;top:-4px;bottom:auto;width:auto;height:4px;background:var(--black)}#title .hoist canvas{width:clamp(40px,8.5vmin,92px);border:3px solid var(--black);margin-right:8px;transform-origin:50% 0}
+#title .mark,#title nav{position:relative;z-index:1}
+
 .star{position:relative;height:clamp(150px,45vh,470px);margin:0 0 -4px}
 .star svg{position:absolute;left:-8px;bottom:0;height:100%;width:auto;filter:drop-shadow(5px 0 0 var(--black))}
 .star .tag{position:absolute;left:0;right:0;bottom:8px}.star .tag .name{margin-bottom:8px}

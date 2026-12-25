@@ -27,7 +27,7 @@ jobs:
       - name: Collect the site files
         run: |
           mkdir _site
-          cp -r index.html icon.svg css js fonts vendor _site/
+          cp -r index.html icon.svg css js fonts img vendor _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

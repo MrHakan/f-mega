@@ -15,6 +15,7 @@
 <canvas id="gl" aria-label="Game view"></canvas>
 
 <div id="huds" aria-hidden="true"></div>
+<i class="bar" aria-hidden="true"></i><i class="bar low" aria-hidden="true"></i>
 <canvas id="map" width="320" height="320" aria-hidden="true"></canvas>
 
 <div id="start" aria-live="polite"><div class="lights"></div><div class="gauge"><i></i><b></b></div><p></p></div>
@@ -72,6 +73,7 @@
     <fieldset><legend data-i="quality">Graphics</legend><div class="seg" id="quality"></div></fieldset>
     <fieldset><legend data-i="language">Language</legend><div class="seg" id="langs"></div></fieldset>
     <label class="check"><input type="checkbox" id="calm"> <span data-i="calm">Reduce shake and flashes</span></label>
+    <label class="check"><input type="checkbox" id="cine"> <span data-i="cine">Cinematic camera and slow motion</span></label>
     <p class="dim" id="backend"></p>
     <button class="go" data-close data-i="ok">Done</button>
   </div></section>

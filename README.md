@@ -7,6 +7,11 @@ English and Japanese. An original game: every car, track, picture, sound and tun
 - **Tracks:** Lantern Bay, Gale Cape (lightning, crosswind), Aurora Reach (ice, corkscrew), Undertow (undersea glass tunnel)
 - **Cars:** Gull, Manta, Swordfish, Crab
 
+## Wheel lock
+
+When two cars run side by side and hit each other, they can jam together. Tap the steering key toward your rival faster than they do:
+the winner breaks through with a boost, the loser is thrown into the rail. The camera cuts and slow motion can be turned off in Settings.
+
 ## Controls
 
 | | Solo | Player 1 | Player 2 | Gamepad |

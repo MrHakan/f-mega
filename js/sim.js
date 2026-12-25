@@ -9,13 +9,15 @@ export const CRAFTS = [
   { id: 'yengec', vmax: 116.5, accel: 42, turn: 1.06, grip: 5.9, mass: 1.5, bars: [6, 6, 6, 10] },
 ];
 export const LEVELS = [
-  { id: 'cirak', pace: 0.93, wobble: 1.6, hit: 0.1, boost: 60 },
-  { id: 'kaptan', pace: 0.985, wobble: 0.8, hit: 0.35, boost: 40 },
-  { id: 'reis', pace: 1.02, wobble: 0.3, hit: 0.7, boost: 25 },
+  { id: 'cirak', pace: 0.93, wobble: 1.6, hit: 0.15, boost: 60, taps: 2.3 },
+  { id: 'kaptan', pace: 0.985, wobble: 0.8, hit: 0.45, boost: 40, taps: 3.7 },
+  { id: 'reis', pace: 1.02, wobble: 0.3, hit: 0.75, boost: 25, taps: 5 },
 ];
 export const NO_INPUT = Object.freeze({ steer: 0, gas: 0, brake: 0, boost: 0, drift: 0, dash: 0 });
 
 const G = 50, ASSIST = 0.35, HALF = 1.7;
+// Kilitlenme: arabalar arası mesafe, en uzun süre, bir itişin ağırlığı
+export const CLASH = { gap: 3.42, max: 2.8, tap: 0.125, hold: 0.22, rest: 6 };
 
 export class Racer {
   constructor(track, craft, { x = 0, dist = -24, name = craft.id } = {}) {
@@ -38,6 +40,13 @@ export class Racer {
     Object.assign(this, { x: 0, y: 0, v: 48, hd: 0, vd: 0, vy: 0, dashV: 0, air: false, out: 0, safe: 1.8, spin: 0, hull: Math.max(this.hull, 45) });
     this.emit('respawn');
   }
+  /** Kilitlenme sırasında: yol takibi otomatik, yanal konumu düello belirler */
+  glide(dt, x, lean, v) {
+    for (const k of ['safe', 'gustT', 'dashT']) if (this[k] > 0) this[k] -= dt;
+    const tr = this.track; this.v = v; this.dist += v / Math.max(0.5, 1 - tr.curv(this.dist) * this.x) * dt; this.x = x; this.topV = Math.max(this.topV, v);
+    this.steer += (lean - this.steer) * Math.min(1, dt * 10); this.hd += (lean * 0.06 - this.hd) * Math.min(1, dt * 8); this.vd = this.hd; this.dashV = 0;
+    this.y = tr.surface(this.dist)?.y ?? 0; this.slopeV = 0; this.gasOn = 1; this.boosting = this.drifting = false; this.padOn = null;
+  }
   /** Bayrak indiği anda gazın ne zaman basıldığına göre kalkış. rel: saniye, 0 = işaret */
   launch(rel) {
     if (rel < -1.25) { this.stall = 0.9; this.emit('launch', { q: 0 }); }
@@ -48,6 +57,7 @@ export class Racer {
     for (const k of ['safe', 'gustT', 'stall', 'spin', 'dashT']) if (this[k] > 0) this[k] -= dt;
     if (this.out > 0) {
       if (this.y > -60 && this.air) { this.vy -= G * dt; this.y += this.vy * dt; this.dist += this.v * 0.4 * dt; }
+      else if (!this.air) { this.v = this.track.surface(this.dist + 6) ? this.v * Math.exp(-2.1 * dt) : 0; this.dist += this.v * dt; this.gasOn = 0; this.boosting = false; } // enkaz kayar
       this.out -= dt; if (this.out <= 0) this.respawn();
       return;
     }
@@ -134,6 +144,9 @@ export class Pilot {
   constructor(level = LEVELS[1], seed = 1) { this.lv = level; this.seed = seed; this.inp = { ...NO_INPUT }; this.t = seed * 7; this.jab = 2; }
   think(dt, me, race) {
     this.t += dt; this.jab -= dt;
+    if (race.clash && (race.clash.l === me || race.clash.r === me)) { // kilitliyken: ritimle rakibe yüklen
+      const dir = race.clash.l === me ? 1 : -1, i = this.inp; this.beat = (this.beat || 0) + dt * this.lv.taps * (0.75 + 0.5 * Math.sin(this.t * 3 + this.seed) ** 2); const on = this.beat % 1 < 0.5; return Object.assign(i, { steer: on ? dir : 0, gas: 1, brake: 0, boost: 0, drift: 0, dash: 0 });
+    }
     const tr = me.track, i = this.inp, hw = tr.hw - 2.6, look = 26 + me.v * 0.42;
     const kNear = tr.curv(me.dist + look * 0.5), kFar = tr.curv(me.dist + look * 1.7);
     let tx = clamp(kFar * 1500, -0.75, 0.75) * hw + Math.sin(this.t * 0.7) * this.lv.wobble;
@@ -170,11 +183,11 @@ export class Pilot {
 
 export class Race {
   constructor(track, racers, { laps = track.def.laps, countdown = 4 } = {}) {
-    Object.assign(this, { track, racers, laps, t: -countdown, over: false, strikes: [], nextStrike: 5, events: [], autopilot: new Map() });
+    Object.assign(this, { track, racers, laps, t: -countdown, over: false, clash: null, clashRest: 3, touchT: 0, strikes: [], nextStrike: 5, events: [], autopilot: new Map() });
   }
   /** a, b'nin kaç metre önünde (en yakın tur farkıyla) */
   gap(a, b) { const L = this.track.length; let d = (a.dist - b.dist) % L; if (d > L / 2) d -= L; if (d < -L / 2) d += L; return d; }
-  place(r) { return 1 + this.racers.filter((o) => o !== r && (o.finish !== null ? r.finish === null || o.finish < r.finish : r.finish === null && o.dist > r.dist)).length; }
+  place(r) { return 1 + this.racers.filter((o) => o !== r && (o.finish !== null ? r.finish === null || o.finish < r.finish : r.finish === null && (o.dist > r.dist || (o.dist === r.dist && this.racers.indexOf(o) < this.racers.indexOf(r))))).length; }
   lap(r) { return clamp(Math.floor(r.dist / this.track.length) + 1, 1, this.laps); }
 
   step(dt, inputs) {
@@ -190,7 +203,7 @@ export class Race {
       if (this.t < 0) { r.gasOn = down ? 1 : 0; return; }
       if (go && r.press !== null) r.launch(r.press);
       const lap0 = Math.floor(r.dist / this.track.length);
-      r.step(dt, inp, this.t);
+      if (this.clash) this.shove(dt, r, inp); else r.step(dt, inp, this.t);
       const lap1 = Math.floor(r.dist / this.track.length);
       if (lap1 > lap0 && lap1 >= 1 && r.finish === null) {
         r.lapTimes.push(this.t - r.lapTimes.reduce((a, b) => a + b, 0));
@@ -198,12 +211,45 @@ export class Race {
       }
     });
     if (this.t < 0) return;
-    this.contact(dt); if (this.track.def.lightning) this.storm(dt);
+    if (this.clash) this.grind(dt); else this.contact(dt);
+    if (this.track.def.lightning) this.storm(dt);
     if (!this.over && this.racers.every((r) => r.finish !== null || r.ghost)) this.over = true;
   }
 
+  /** Önümüzde uçurum, korkuluksuz bölüm ya da bitiş yoksa kilitlenme güvenli */
+  clear(r, d = 330) {
+    const tr = this.track, s = tr.wrap(r.dist); if (tr.gaps.some((g) => tr.wrap(g.s0 - s) < d || tr.wrap(s - g.s0) < 60)) return false;
+    if (tr.zone('open', s) || tr.zone('open', s + d / 2) || tr.zone('open', s + d)) return false;
+    return this.laps * tr.length - r.dist > d + 60;
+  }
+  lock(a, b) { // l: soldaki, r: sağdaki. bal > 0 → soldaki kazanıyor
+    if (this.clashRest > 0 || a.v < 60 || b.v < 60 || !this.clear(a) || !this.clear(b)) return false;
+    const [l, r] = a.x < b.x ? [a, b] : [b, a], lim = this.track.hw - HALF - CLASH.gap / 2 - 0.2;
+    this.clash = { l, r, t: 0, bal: 0, cx: clamp((a.x + b.x) / 2, -lim, lim), v: Math.max(a.v, b.v), push: new Map([[l, 0], [r, 0]]), was: new Map() };
+    for (const q of [l, r]) { q.spin = 0; q.emit('clash', { side: q === l ? 1 : -1 }); } return true;
+  }
+  shove(dt, r, inp) {
+    const c = this.clash, dir = r === c.l ? 1 : -1, toward = inp.steer * dir > 0.35, tap = (toward && !c.was.get(r)) || inp.dash === dir; c.was.set(r, toward);
+    const w = Math.pow(r.craft.mass, 0.35); c.push.set(r, (toward ? CLASH.hold * dt : 0) * w + (tap ? CLASH.tap * w : 0)); if (tap) r.emit('shove', { side: dir });
+    c.bal = clamp(c.bal + dir * c.push.get(r), -1, 1);
+  }
+  grind(dt) {
+    const c = this.clash, { l, r } = c, lim = this.track.hw - HALF - CLASH.gap / 2; c.t += dt;
+    c.v += (Math.max(l.craft.vmax, r.craft.vmax) * 1.06 - c.v) * dt * 0.9; c.cx = clamp(c.cx + c.bal * 7.5 * dt, -lim, lim);
+    const mid = l.dist + this.gap(r, l) / 2, k = Math.min(1, dt * 7), ease = Math.min(1, c.t * 6), jig = Math.sin(c.t * 47) * 0.05;
+    for (const [q, sg] of [[l, -1], [r, 1]]) { const x = c.cx + sg * (CLASH.gap / 2 + jig * sg); q.dist += (mid + Math.round((q.dist - mid) / this.track.length) * this.track.length - q.dist) * k; q.glide(dt, q.x + (x - q.x) * ease, -sg * (0.35 + 0.25 * -sg * c.bal), c.v); }
+    if (Math.random() < dt * 34) l.emit('grind', { side: 1 });
+    const wall = Math.abs(c.cx) >= lim - 0.02 && c.t > 0.7, done = Math.abs(c.bal) >= 1 || wall || c.t >= CLASH.max || !this.clear(l, 130);
+    if (!done) return;
+    const lw = Math.abs(c.bal) > 0.06 ? c.bal > 0 : wall ? c.cx > 0 : null; this.clash = null; this.clashRest = CLASH.rest;
+    if (lw === null) { for (const [q, sg] of [[l, -1], [r, 1]]) { q.dashV = sg * 9; q.emit('clashEnd', { won: null, side: -sg }); } return; }
+    const [w, z, sg] = lw ? [l, r, 1] : [r, l, -1]; // z, sg yönüne savrulur
+    w.gustT = 1.1; w.v += 10; w.wind = Math.min(100, w.wind + 25); w.dashV = -sg * 3; w.dashT = 0.8;
+    z.v *= 0.8; z.dashV = sg * 34; z.dashT = 0.8; z.hurt(13); w.emit('clashEnd', { won: true, side: sg }); z.emit('clashEnd', { won: false, side: -sg });
+  }
+
   contact(dt) {
-    const rs = this.racers;
+    const rs = this.racers; this.clashRest = Math.max(0, this.clashRest - dt); this.touchT = Math.max(0, this.touchT - dt * 0.8);
     for (const r of rs) r.draft = Math.max(0, r.draft - dt * 2.5);
     for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
       const a = rs[i], b = rs[j]; if (a.out > 0 || b.out > 0 || a.ghost || b.ghost) continue;
@@ -221,6 +267,8 @@ export class Race {
       const va = a.v * Math.sin(a.vd) + a.dashV, vb = b.v * Math.sin(b.vd) + b.dashV, rel = (vb - va) * sg;
       if (rel > 0) {
         a.dashV += sg * rel * 1.25 * mb / (ma + mb) * 1.2; b.dashV -= sg * rel * 1.25 * ma / (ma + mb) * 1.2;
+        // yanlama vuruşu ya da uzayan temas arabaları birbirine kilitler
+        this.touchT += dt * 3; if (ad < 4 && (rel > 12 || this.touchT > 0.4) && this.lock(a, b)) { this.touchT = 0; return; }
         const push = (r, o) => (Math.abs(r.dashV) > 8 && r.dashT > 0.55 ? 1 : 0);
         if (rel > 6) {
           a.hurt(rel * (push(b) && !push(a) ? 0.75 : 0.3) * mb); b.hurt(rel * (push(a) && !push(b) ? 0.75 : 0.3) * ma);

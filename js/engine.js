@@ -1,6 +1,6 @@
 // Görüntü hattı: WebGPU (yoksa WebGL2) → HDR hedef (bölünmüş ekran) → hız bulanıklığı + bloom + ton eşleme.
 import * as THREE from 'three/webgpu';
-import { Fn, vec2, vec3, vec4, float, uniform, texture, uv, mix, step, length, dot, max, screenCoordinate, fract, sin } from 'three/tsl';
+import { floor, hash, Fn, vec2, vec3, vec4, float, uniform, texture, uv, mix, step, length, dot, max, screenCoordinate, fract, sin } from 'three/tsl';
 import { smoothstep } from './tsl-util.js';
 import { bloom } from '../vendor/BloomNode.js';
 
@@ -18,7 +18,7 @@ export class Engine {
     this.backend = this.r.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2';
     this.r.toneMapping = THREE.ACESFilmicToneMapping; this.r.shadowMap.enabled = this.q.shadow > 0; this.r.shadowMap.type = THREE.PCFSoftShadowMap;
     this.rt = new THREE.RenderTarget(4, 4, { type: THREE.HalfFloatType, samples: this.q.msaa, depthBuffer: true });
-    this.fx = { split: uniform(0), blurA: uniform(0), blurB: uniform(0), fadeA: uniform(0), fadeB: uniform(0) };
+    this.fx = { split: uniform(0), blurA: uniform(0), blurB: uniform(0), fadeA: uniform(0), fadeB: uniform(0), lineA: uniform(0), lineB: uniform(0), asp: uniform(1.7), tick: uniform(0) };
     this.post = new THREE.PostProcessing(this.r); this.compose();
   }
   compose() {
@@ -29,6 +29,12 @@ export class Engine {
       const j = fract(sin(dot(screenCoordinate.xy, vec2(12.9898, 78.233))).mul(43758.5453)), c = vec3(0).toVar();
       for (let i = 0; i < N; i++) c.addAssign(T.sample(p.add(st.mul(float(i).add(j)))).rgb);
       const o = c.div(N).toVar(); o.mulAssign(float(1).sub(smoothstep(0.55, 1.15, r).mul(0.3)));
+      // hız: kenarlarda renk saçılması ve kayan ışın çizgileri
+      const spd = mix(F.lineA, F.lineB, right), off = d.mul(spd).mul(r).mul(0.022), ca = spd.mul(0.75).clamp(0, 0.75);
+      o.r.assign(mix(o.r, T.sample(p.add(off)).r, ca.mul(smoothstep(0.25, 0.8, r)))); o.b.assign(mix(o.b, T.sample(p.sub(off)).b, ca.mul(smoothstep(0.25, 0.8, r))));
+      const an = d.y.atan(d.x.mul(F.asp)).mul(34).add(200), seg = floor(an), h = hash(seg.add(floor(F.tick.mul(20)).mul(131))), h2 = hash(seg.mul(7).add(floor(F.tick.mul(20)).mul(57)).add(9000));
+      const ray = step(0.72, h).mul(smoothstep(0.5, 0.12, fract(an).sub(0.5).abs())).mul(smoothstep(h2.mul(0.35).add(0.42), 1.25, r));
+      o.addAssign(vec3(0.75, 0.9, 1).mul(ray).mul(spd).mul(0.85));
       o.assign(mix(o, vec3(0.9, 0.95, 1), mix(F.fadeA, F.fadeB, right)));
       const seam = smoothstep(0.0022, 0.0014, p.x.sub(0.5).abs()).mul(F.split); return vec4(mix(o, vec3(0.93, 0.9, 0.82), seam), 1);
     })();
@@ -43,7 +49,7 @@ export class Engine {
   /** views: [{camera, before()}] */
   render(scene, views) {
     const { r, rt, W, H } = this, n = views.length; this.fx.split.value = n > 1 ? 1 : 0;
-    r.setRenderTarget(rt); r.autoClear = true;
+    this.fx.asp.value = (n > 1 ? W / 2 : W) / H; r.setRenderTarget(rt); r.autoClear = true;
     views.forEach((v, i) => {
       const w = n > 1 ? W / 2 : W; rt.scissorTest = n > 1; rt.viewport.set(i * w, 0, w, H); rt.scissor.set(i * w, 0, w, H);
       v.camera.aspect = w / H; v.camera.updateProjectionMatrix(); v.before?.(); r.autoClear = i === 0; r.render(scene, v.camera);

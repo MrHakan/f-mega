@@ -37,7 +37,7 @@ export class Audio {
   }
   stop() { clearInterval(this.timer); this.song = null; this.want = null; }
   /** Deniz altında müzik boğuklaşır */
-  under(k) { if (this.c && Math.abs((this.uk ?? 0) - k) > 0.04) { this.uk = k; this.muf.frequency.setTargetAtTime(18000 * Math.pow(0.055, k), this.c.currentTime, 0.12); } }
+  under(k) { this.uk = k; this.tone_(); }
   duck(on) { if (this.c) this.master.threshold.setTargetAtTime(on ? -40 : -14, this.c.currentTime, 0.1); }
   sched() {
     const c = this.c, S = this.song; if (!S || c.state !== 'running') return; if (this.next < c.currentTime - 0.3) this.next = c.currentTime + 0.05;
@@ -70,12 +70,17 @@ export class Audio {
       case 'go': this.horn(392, 0.9, 0.28); this.horn(294, 0.9, 0.2); break;
       case 'perfect': N(900, 1.1, 0.7, 'bandpass', 5200); this.tone(330, 990, 0.35, 0.14, 'sawtooth'); break;
       case 'stall': this.tone(150, 50, 0.6, 0.3, 'sawtooth'); N(300, 0.5, 0.4); break;
-      case 'boost': N(500, 0.9, 0.75, 'bandpass', 4200); this.tone(90, 300, 0.4, 0.2, 'sawtooth'); break;
+      case 'boost': N(400, 1.1, 0.95, 'bandpass', 5200); N(160, 0.5, 0.9, 'lowpass', 60); this.tone(70, 340, 0.5, 0.26, 'sawtooth'); this.tone(62, 38, 0.45, 0.6, 'sine'); break;
       case 'gust': N(1400, 0.5, 0.5, 'bandpass', 6000); this.tone(660, 1320, 0.16, 0.1); break;
       case 'charge': N(3000, 0.6, 0.5, 'bandpass', 9000); [0, 0.06, 0.12, 0.18].forEach((d, i) => this.tone(520 * 1.26 ** i, 540 * 1.26 ** i, 0.1, 0.12, 'square', d)); break;
       case 'dash': N(2400, 0.22, 0.55, 'bandpass', 600); break;
-      case 'bump': N(500, 0.22, Math.min(1, 0.35 + k * 0.03)); this.tone(170, 55, 0.18, 0.4, 'triangle'); break;
-      case 'rail': N(2600, 0.25, Math.min(0.9, 0.25 + k * 0.025), 'highpass'); this.tone(240, 80, 0.15, 0.25, 'triangle'); break;
+      case 'bump': N(700, 0.24, Math.min(1, 0.4 + k * 0.03), 'bandpass', 240); this.tone(120, 38, 0.24, 0.6, 'sine'); this.metal(310 + Math.random() * 120, 0.05 + Math.min(0.08, k * 0.004), 0.3); break;
+      case 'rail': N(2600, 0.3, Math.min(0.9, 0.3 + k * 0.025), 'highpass'); this.tone(110, 40, 0.22, 0.45, 'sine'); this.metal(190 + Math.random() * 60, 0.09, 0.45); break;
+      case 'lock': N(1600, 0.35, 1, 'bandpass', 300); this.tone(95, 30, 0.5, 0.8, 'sine'); this.metal(236, 0.13, 0.9); break;
+      case 'shove': N(1300, 0.1, 0.4, 'bandpass', 500); this.tone(150, 90, 0.07, 0.25, 'triangle'); break;
+      case 'smash': N(900, 0.9, 1, 'lowpass', 120); N(5200, 0.3, 0.6, 'highpass'); this.tone(80, 24, 0.9, 0.9, 'sine'); this.metal(164, 0.15, 1.2); break;
+      case 'pass': N(700, 0.6, 0.7, 'bandpass', 3600); this.tone(420, 190, 0.5, 0.08, 'sawtooth'); break;
+      case 'slowin': this.tone(300, 60, 0.5, 0.22, 'sine'); N(3000, 0.4, 0.25, 'bandpass', 300); break;
       case 'scrape': N(3800, 0.12, 0.16, 'bandpass'); break;
       case 'jump': N(700, 0.7, 0.3, 'bandpass', 1600); break;
       case 'land': N(260, 0.3, 0.6, 'lowpass'); this.tone(110, 40, 0.25, 0.4, 'sine'); break;
@@ -89,14 +94,34 @@ export class Audio {
   }
   horn(f, len, v) { const c = this.c, t = c.currentTime, g = c.createGain(), l = c.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = f * 5; g.connect(l).connect(this.sfx); this.env(g, t, 0.03, v, len); for (const m of [1, 1.006, 1.5]) this.osc('sawtooth', f * m, t, len, g); }
 
-  engines(n) { // sürekli motor + rüzgâr sesi
+  metal(base, v, len = 0.5) { [1, 1.48, 2.11, 2.74, 3.91].forEach((m, i) => this.tone(base * m, base * m * 0.985, len * (1 - i * 0.14), v / (1 + i * 0.7), i % 2 ? 'square' : 'triangle')); }
+
+  /** Sürekli sesler: motorlar (duo: iki kulağa ayrılır, yoksa 2. ses rakiptir), turbo ıslığı, rüzgâr, metal sürtünmesi */
+  engines(n, duo = false) {
     this.enginesOff(); if (!this.c) return; const c = this.c;
+    const curve = new Float32Array(257); for (let i = 0; i < 257; i++) { const x = i / 128 - 1; curve[i] = Math.tanh(x * 2.6); }
     for (let i = 0; i < n; i++) {
-      const out = c.createGain(), pan = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); if (pan.pan) pan.pan.value = n > 1 ? (i ? 0.6 : -0.6) : 0; out.gain.value = 0; out.connect(pan).connect(this.sfx);
-      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 3; lp.connect(out); const o = ['sawtooth', 'square', 'sawtooth'].map((ty, k) => { const q = c.createOscillator(), g = c.createGain(); q.type = ty; g.gain.value = [0.16, 0.1, 0.05][k]; q.connect(g).connect(lp); q.start(); return q; });
-      const w = c.createBufferSource(), wf = c.createBiquadFilter(), wg = c.createGain(); w.buffer = this.noise; w.loop = true; wf.type = 'bandpass'; wf.Q.value = 0.5; wg.gain.value = 0; w.connect(wf).connect(wg).connect(pan); w.start(); this.eng.push({ out, lp, o, w, wf, wg });
+      const out = c.createGain(), pan = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); if (pan.pan) pan.pan.value = duo ? (i ? 0.6 : -0.6) : 0; out.gain.value = 0; out.connect(pan).connect(this.sfx);
+      const lp = c.createBiquadFilter(), sh = c.createWaveShaper(); lp.type = 'lowpass'; lp.Q.value = 2.4; sh.curve = curve; sh.connect(lp).connect(out);
+      const o = [['sawtooth', 0.34], ['square', 0.24], ['sawtooth', 0.1], ['triangle', 0.42]].map(([ty, v]) => { const q = c.createOscillator(), g = c.createGain(); q.type = ty; g.gain.value = v; q.connect(g).connect(sh); q.start(); return q; });
+      const tw = c.createOscillator(), tg = c.createGain(); tw.type = 'sine'; tg.gain.value = 0; tw.connect(tg).connect(pan); tw.start(); o.push(tw);
+      const w = c.createBufferSource(), wf = c.createBiquadFilter(), wg = c.createGain(); w.buffer = this.noise; w.loop = true; wf.type = 'bandpass'; wf.Q.value = 0.5; wg.gain.value = 0; w.connect(wf).connect(wg).connect(pan); w.start(); this.eng.push({ out, lp, o, tg, w, wf, wg, pan, gear: 0 });
     }
+    const w = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), lo = c.createOscillator(), lg = c.createGain(); w.buffer = this.noise; w.loop = true; f.type = 'bandpass'; f.frequency.value = 3100; f.Q.value = 1.6; g.gain.value = 0; lo.type = 'sawtooth'; lo.frequency.value = 43; lg.gain.value = 0.5; w.connect(f).connect(g); lo.connect(lg).connect(g); g.connect(this.sfx); w.start(); lo.start(); this.gr = { w, f, g, lo };
   }
-  engine(i, v, th, boost, air) { const e = this.eng[i]; if (!e) return; const t = this.c.currentTime, k = v / 120, gear = Math.min(6, Math.floor(v / 19)), rpm = Math.min(1.25, (v - gear * 19) / 19), f = 62 + gear * 9 + rpm * (gear ? 62 : 90) + (boost ? 30 : 0) + (air ? 26 : 0), S = (p, x) => p.setTargetAtTime(x, t, 0.05); S(e.o[0].frequency, f); S(e.o[1].frequency, f * 0.502); S(e.o[2].frequency, f * 3.01); S(e.lp.frequency, 260 + k * 1500 + th * 700 + (boost ? 1400 : 0)); S(e.out.gain, 0.24 + th * 0.24 + (boost ? 0.1 : 0)); S(e.wf.frequency, 350 + k * 1500); S(e.wg.gain, k * k * 0.2 + (boost ? 0.12 : 0)); }
-  enginesOff() { for (const e of this.eng) { e.out.gain.value = 0; e.wg.gain.value = 0; e.o.forEach((q) => q.stop()); e.w.stop(); } this.eng = []; }
+  /** o: { v, gas, boost, air, dist (metre, rakip için), dx, rel (yaklaşma hızı), flutter } */
+  engine(i, { v, gas = 0, boost = false, air = false, far = 0, dx = null, rel = 0, flutter = 0 }) {
+    const e = this.eng[i]; if (!e) return; const t = this.c.currentTime, k = v / 120, gear = Math.min(6, Math.floor(v / 19)), rpm = Math.min(1.25, (v - gear * 19) / 19), sl = 0.42 + 0.58 * (this.ts ?? 1), S = (p, x, q = 0.05) => p.setTargetAtTime(x, t, q);
+    const f = (58 + gear * 10 + rpm * (gear ? 66 : 92) + (boost ? 34 : 0) + (air ? 30 : 0)) * sl * (1 + Math.max(-0.35, Math.min(0.35, rel * 0.004))), near = 1 / (1 + (far / 9) ** 1.4);
+    if (gear > e.gear && !far && v > 25) this.hit(t, 900, 0.09, 0.3, this.sfx, 'lowpass', 200); e.gear = gear;
+    S(e.o[0].frequency, f); S(e.o[1].frequency, f * 0.502); S(e.o[2].frequency, f * 3.01); S(e.o[3].frequency, f * 0.25 + 20); S(e.o[4].frequency, (900 + k * 1500 + (boost ? 1100 : 0)) * sl, 0.18); S(e.tg.gain, (0.006 + gas * 0.01 + (boost ? 0.05 : 0)) * near, 0.12);
+    S(e.lp.frequency, (240 + k * 1500 + gas * 800 + (boost ? 2200 : 0)) * sl); S(e.out.gain, (0.2 + gas * 0.2 + (boost ? 0.12 : 0)) * near); S(e.wf.frequency, (350 + k * 1700) * sl); S(e.wg.gain, far ? 0 : (k * k * 0.26 + (boost ? 0.2 : 0)) * (1 + flutter));
+    if (dx !== null && e.pan.pan) S(e.pan.pan, Math.max(-0.85, Math.min(0.85, dx / 9)));
+  }
+  grind(k) { if (!this.gr) return; const t = this.c.currentTime; this.gr.g.gain.setTargetAtTime(k * (0.2 + Math.random() * 0.12), t, 0.03); this.gr.f.frequency.setTargetAtTime(2300 + Math.random() * 1900, t, 0.02); }
+  /** Ağır çekim: müzik boğulur, motorların perdesi düşer */
+  slow(ts) { this.ts = ts; this.tone_(); }
+  tone_() { if (!this.c) return; const k = Math.max(this.uk || 0, (1 - (this.ts ?? 1)) * 1.05); if (Math.abs((this.mk ?? 0) - k) > 0.03) { this.mk = k; this.muf.frequency.setTargetAtTime(18000 * Math.pow(0.045, k), this.c.currentTime, 0.06); } }
+  mute() { for (const e of this.eng) { const t = this.c.currentTime; for (const g of [e.out, e.wg, e.tg]) g.gain.setTargetAtTime(0, t, 0.03); } this.grind(0); }
+  enginesOff() { for (const e of this.eng) { e.out.gain.value = e.wg.gain.value = e.tg.gain.value = 0; e.o.forEach((q) => q.stop()); e.w.stop(); } this.eng = []; if (this.gr) { this.gr.g.gain.value = 0; this.gr.w.stop(); this.gr.lo.stop(); this.gr = null; } }
 }

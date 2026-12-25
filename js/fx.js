@@ -93,3 +93,16 @@ export class Storm {
     this.slots.forEach((s, i) => { const z = strikes[i]; s.ringM.visible = !!z; if (z) { place(z, s.ringM.matrix); s.ringM.matrixWorldNeedsUpdate = true; s.hot.value = z.hot ? 1 : 0; s.k.value = z.hot ? 0 : 1 - z.t / 1.9; } });
   }
 }
+
+/** Turbo ve çarpışmada açılıp sönen şok halkaları */
+export class Rings {
+  constructor(n = 7) {
+    this.group = new THREE.Group(); this.i = 0; this.slots = Array.from({ length: n }, () => {
+      const k = uniform(1), col = uniform(new THREE.Color('#fff')), m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide }), q = length(uv().sub(0.5)).mul(2), e = abs(q.sub(0.86));
+      m.colorNode = col.mul(2.4); m.opacityNode = smoothstep(0.13, 0, e).add(smoothstep(0.86, 0.3, q).oneMinus().mul(step(q, 0.86)).mul(0.25)).mul(k.oneMinus().pow(1.6));
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); mesh.matrixAutoUpdate = false; mesh.visible = false; mesh.renderOrder = 6; mesh.frustumCulled = false; this.group.add(mesh); return { k, col, mesh, t: 9, base: new THREE.Matrix4(), size: 1, life: 1 };
+    }); this.S = new THREE.Matrix4();
+  }
+  add(matrix, size, life, color) { const s = this.slots[this.i = (this.i + 1) % this.slots.length]; s.base.copy(matrix); s.size = size; s.life = life; s.t = 0; s.col.value.set(color); }
+  update(dt) { for (const s of this.slots) { s.t += dt; const k = Math.min(1, s.t / s.life); s.mesh.visible = k < 1; if (k < 1) { s.k.value = k; const z = s.size * (0.15 + 0.85 * (1 - (1 - k) ** 3)); s.mesh.matrix.copy(s.base).multiply(this.S.makeScale(z, z, 1)); s.mesh.matrixWorldNeedsUpdate = true; } } }
+}

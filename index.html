@@ -20,9 +20,20 @@
 
 <div id="start" aria-live="polite"><div class="lights"><i></i><i></i><i></i></div><div class="gauge"><i></i><b></b></div><p></p></div>
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-wheel" viewBox="0 0 200 200"><g stroke="#140d22" stroke-width="6" stroke-linejoin="round">
+    <path fill="#20408c" d="M34 88h44l12-10h20l12 10h44v26h-40l-14 14v44H88v-44l-14-14H34Z"/>
+    <path fill="#0f1f4d" fill-rule="evenodd" d="M152.5 178A94 94 0 1 0 47.5 178ZM140.6 152A66 66 0 1 0 59.4 152Z"/>
+    <path fill="#fbf8ef" d="M183.0 55.9A94 94 0 0 1 187.2 135.2L161.2 124.7A66 66 0 0 0 158.3 69.0ZM12.8 135.2A94 94 0 0 1 17.0 55.9L41.7 69.0A66 66 0 0 0 38.8 124.7Z"/>
+    <path fill="#d7263d" d="M85.3 7.2A94 94 0 0 1 114.7 7.2L110.3 34.8A66 66 0 0 0 89.7 34.8Z"/>
+    <circle cx="100" cy="101" r="21" fill="#ffc917"/></g></symbol>
+  <symbol id="i-boost" viewBox="0 0 64 64"><path d="M9 30 32 7l23 23v13L32 20 9 43ZM9 50l23-23 23 23v12L32 40 9 62Z"/></symbol>
+  <symbol id="i-drift" viewBox="0 0 64 64"><path fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" d="M5 48c0-8 4-14 14-17M20 60c0-9 4-14 12-17"/><g transform="translate(43 22) rotate(40) scale(.84)"><path d="M-5-24H5l4 14v26q0 4-4 4H-5q-4 0-4-4V-10Z"/><path d="M-18-16h6v12h-6ZM12-16h6v12h-6ZM-18 7h6v13h-6ZM12 7h6v13h-6Z"/></g></symbol>
+  <symbol id="i-whirl" viewBox="0 0 64 64"><path fill-rule="evenodd" d="M32.0 15.0L39.5 1.9Q42.0 14.7 44.0 20.0L58.6 16.0Q51.3 26.8 49.0 32.0L62.1 39.5Q49.3 42.0 44.0 44.0L48.0 58.6Q37.2 51.3 32.0 49.0L24.5 62.1Q22.0 49.3 20.0 44.0L5.4 48.0Q12.7 37.2 15.0 32.0L1.9 24.5Q14.7 22.0 20.0 20.0L16.0 5.4Q26.8 12.7 32.0 15.0ZM32 24a8 8 0 1 0 0 16 8 8 0 0 0 0-16Z"/></symbol>
+</svg>
 <div id="touch">
-  <button data-t="left" data-al="left">◀</button><button data-t="right" data-al="right">▶</button>
-  <button data-t="whirl" data-i="whirl">Whirl</button><button data-t="drift" data-i="drift">Drift</button><button data-t="boost" data-i="wind">Wind</button>
+  <div id="wheel" role="group" data-al="steer"><svg aria-hidden="true"><use href="#i-wheel"/></svg></div>
+  <button data-t="whirl" data-al="whirl"><svg aria-hidden="true"><use href="#i-whirl"/></svg></button><button data-t="drift" data-al="drift"><svg aria-hidden="true"><use href="#i-drift"/></svg></button><button data-t="boost" data-al="wind"><svg aria-hidden="true"><use href="#i-boost"/></svg></button>
 </div>
 <button id="pauseBtn" data-al="pause"><i></i><i></i></button>
 
@@ -63,6 +74,7 @@
   <section id="help" class="sheet" hidden><div>
     <h2 data-i="how">How to play</h2>
     <ul class="tips" id="tips"></ul>
+    <ul id="pads"></ul>
     <div class="scroll"><table class="keys"><thead id="keyHead"></thead><tbody id="keys"></tbody></table></div>
     <button class="go" data-close data-i="ok">Done</button>
   </div></section>

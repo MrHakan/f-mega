@@ -98,14 +98,24 @@ legend{font-size:26px;line-height:1;padding:0 0 8px}
 #start p{background:var(--ink);justify-self:center;padding:5px 14px;border-radius:3px}
 #pauseBtn{position:fixed;top:max(12px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));width:46px;padding:0;display:none;gap:5px;place-content:center;grid-auto-flow:column}
 #pauseBtn i{width:5px;height:18px;background:var(--bone)}
-#touch{position:fixed;inset:auto 0 0 0;padding:0 max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));display:none;gap:10px;align-items:end;pointer-events:none}
-#touch button{pointer-events:auto;touch-action:none;width:clamp(68px,18vmin,104px);height:clamp(68px,18vmin,104px);padding:0;background:rgba(15,37,71,.62);border-radius:12px;font-size:24px}
-#touch button[data-t=whirl]{margin-left:auto;font-size:19px}#touch button[data-t=drift]{font-size:19px}#touch button[data-t=boost]{background:rgba(255,201,23,.8);color:var(--ink);font-size:19px;height:clamp(88px,24vmin,132px)}
-#touch button.on{background:var(--bone);color:var(--ink)}
+#touch{--u:clamp(76px,24vmin,112px);--m:max(12px,env(safe-area-inset-bottom));--mr:max(12px,env(safe-area-inset-right));position:fixed;inset:0;display:none;pointer-events:none;-webkit-touch-callout:none}
+#touch button,#wheel{position:absolute;pointer-events:auto;touch-action:none}
+#touch button{width:var(--u);height:var(--u);min-height:0;padding:0;display:grid;place-items:center;background:rgba(15,37,71,.72);border:4px solid var(--black);border-radius:50%;bottom:var(--m)}
+#touch button svg{width:62%;height:62%;fill:currentColor;pointer-events:none}
+#touch button[data-t=boost]{--u:clamp(98px,31vmin,146px);right:var(--mr);background:rgba(255,201,23,.9);color:var(--black)}
+#touch button[data-t=drift]{right:calc(var(--mr) + var(--u)*1.29 + 6px)}
+#touch button[data-t=whirl]{right:calc(var(--mr) + var(--u)*.963 + 4px);bottom:calc(var(--m) + var(--u)*.963 + 4px)}
+#touch button.on{background:var(--bone);color:var(--black)}#touch button[data-t=whirl].on svg{animation:spin .4s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* direksiyon: iki yana 60 derece */
+#wheel{width:clamp(136px,46vmin,230px);aspect-ratio:1;left:max(14px,env(safe-area-inset-left));bottom:var(--m)}
+#wheel svg{display:block;width:100%;height:100%;opacity:.88;transition:transform .14s ease-out;pointer-events:none}#wheel.on svg{opacity:1;transition:none}
+#wheel::after{content:"";position:absolute;top:28%;width:38%;height:44%;background:var(--yellow);display:none;pointer-events:none;animation:push .16s ease-in-out infinite alternate}
+#wheel[data-side=shoveR]::after{display:block;right:0;clip-path:polygon(0 0,100% 50%,0 100%)}#wheel[data-side=shoveL]::after{display:block;left:0;clip-path:polygon(100% 0,0 50%,100% 100%)}
 body[data-state=race] #huds,body[data-state=race] #map{visibility:visible}
 body[data-state=race] #pauseBtn{display:grid}
 body[data-state=race].count #start{display:grid}
-body.touching[data-state=race] #touch{display:flex}
+body.touching[data-state=race] #touch{display:block}
 body.touching .bl{bottom:auto;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(230px,34cqw)}
 body.touching .kmh{font-size:clamp(46px,13cqh,84px)}body.touching .meterlab{display:none}
 body.touching #map{bottom:auto;top:76px}
@@ -135,7 +145,7 @@ body.cine .hud .tl,body.cine .hud .tr,body.cine .hud .bl,body.cine[data-state=ra
 .pilot p{background:var(--ink);padding:9px 14px 10px;border-radius:3px;font:700 clamp(15px,3.4cqh,24px)/1.2 Deck,DeckJP,sans-serif;text-shadow:none;margin-bottom:8px}
 .pilot b{display:block;color:var(--yellow);font:italic 900 .95em/1 Hoist,HoistJP,sans-serif;margin-bottom:4px}
 .two .pilot{top:44cqh;--w:clamp(80px,34cqw,150px)}.two .pilot p{font-size:clamp(14px,4.4cqw,19px)}
-body.touching .pilot{top:26cqh;--w:clamp(76px,24cqh,120px)}
+body.touching .pilot{top:22cqh;--w:clamp(76px,24cqh,120px)}
 .craft .face{display:grid;grid-template-columns:112px 1fr;gap:12px;align-items:center;background:var(--ink);border-radius:3px;overflow:hidden}
 .craft .face svg{display:block;width:112px}.craft .face b{display:block;font:italic 900 25px/1 Hoist,HoistJP,sans-serif;color:var(--yellow);margin-bottom:5px}.craft .face p{font-size:15px;line-height:1.3;padding-right:10px}
 .podium{display:grid;grid-template-columns:130px 1fr;gap:14px;align-items:center}.podium svg{display:block;width:130px;border-radius:3px}.podium p{font-size:19px;font-weight:700}.podium b{display:block;font:italic 900 24px/1.1 Hoist,HoistJP,sans-serif;color:var(--yellow)}
@@ -168,7 +178,7 @@ input[type=range]{width:100%;accent-color:var(--yellow);height:30px}input[type=c
 @media(prefers-reduced-motion:reduce){.msg.show{animation-duration:1.5s;animation-name:fade}@keyframes fade{0%,100%{opacity:0}15%,80%{opacity:1}}}
 
 /* Japanese runs wider and taller than the condensed Latin */
-:lang(ja) h2{font-size:clamp(30px,5.4vh,46px);line-height:1.1}:lang(ja) legend{font-size:20px}:lang(ja) .go{font-size:24px}:lang(ja) #title .go{font-size:28px}:lang(ja) .craft .name{font-size:clamp(38px,7vmin,64px);line-height:1}:lang(ja) .msg{font-size:clamp(34px,min(11cqh,10cqw),92px);line-height:1.1}:lang(ja) .seg button,:lang(ja) .tracks button{font-size:clamp(12px,3.4vw,15px);letter-spacing:-.04em;white-space:nowrap}:lang(ja) #touch button{font-size:15px;white-space:nowrap}:lang(ja) #sub{font-size:clamp(22px,4vmin,42px)}:lang(ja) #trackInfo,:lang(ja) .tips{word-break:auto-phrase;line-height:1.6}
+:lang(ja) h2{font-size:clamp(30px,5.4vh,46px);line-height:1.1}:lang(ja) legend{font-size:20px}:lang(ja) .go{font-size:24px}:lang(ja) #title .go{font-size:28px}:lang(ja) .craft .name{font-size:clamp(38px,7vmin,64px);line-height:1}:lang(ja) .msg{font-size:clamp(34px,min(11cqh,10cqw),92px);line-height:1.1}:lang(ja) .seg button,:lang(ja) .tracks button{font-size:clamp(12px,3.4vw,15px);letter-spacing:-.04em;white-space:nowrap}:lang(ja) #sub{font-size:clamp(22px,4vmin,42px)}:lang(ja) #trackInfo,:lang(ja) .tips{word-break:auto-phrase;line-height:1.6}
 
 body.touching.carded #map,body.touching.locked .bl{opacity:0}
 body.touching .clash{top:4cqh}body.touching .clash p{font-size:clamp(28px,9cqh,44px)}body.touching .tug{height:18px}
@@ -267,3 +277,11 @@ legend{color:var(--yellow)}
 @media(prefers-reduced-motion:reduce){#turn g{animation:none}}
 /* iPhone yan: tarayıcı çubuğu ve site başlığından sonra ~300px kalır, başlat düğmesi görünür kalsın */
 @media(max-height:345px) and (min-aspect-ratio:1/1){#setup .panel{gap:3px;padding:6px 18px 10px}#setup legend{font-size:17px;padding-bottom:2px}#setup .panel button{min-height:37px}#setup .panel .go{min-height:40px;font-size:23px}#setup .tracks button{padding-top:4px;padding-bottom:4px}#setup .tracks svg{height:28px}}
+/* ikonların ne yaptığı: dokunmatik ekranda tuş tablosunun yerine */
+#pads{display:none;margin:0;padding:0;list-style:none;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:10px 24px}#pads li{display:flex;gap:12px;align-items:center;font-weight:700}
+#pads svg{flex:none;width:44px;height:44px;padding:7px;fill:currentColor;background:#0f1f4d;border:3px solid var(--black);border-radius:50%}#pads li:first-child svg{width:58px;height:58px;padding:0;background:none;border:0}#pads li:nth-child(2) svg{background:var(--yellow);color:var(--black)}
+body.touching #pads{display:grid}@media(pointer:coarse){#help .scroll{display:none}}
+@media(max-height:345px){body.touching #map{top:70px;width:84px}}
+/* kilitlenmede yalnızca direksiyon işe yarar; pilot kartı direksiyonun üstünde biter, bant yazıyı kesmez */
+#touch button{transition:opacity .16s}body.touching.locked #touch button{opacity:0;pointer-events:none}
+body.touching .pilot p{margin-bottom:12px}body.touching.locked .bar{display:none}

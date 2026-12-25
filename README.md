@@ -40,7 +40,7 @@ A cracked concrete road lined with oil drums, through a ruined city under a red 
 | Whirl | C or Enter | R | U | B |
 | Pause | Esc | Esc | Esc | Start |
 
-Touch buttons appear on phones and tablets.
+On phones and tablets there is a steering wheel (60 degrees each way) and three icon buttons: boost, drift and whirl. Double-tap a side of the wheel to slam that way.
 
 ## Publish on GitHub Pages
 

@@ -4,7 +4,7 @@ import { positionLocal, Fn, vec3, vec4, float, uv, mix, sin, fract, abs, max, st
 import { smoothstep } from './tsl-util.js';
 import { U, PALETTES } from './sky.js';
 import { deckMaterial, concrete, stained, edging, lamps, EDGE } from './surface.js';
-import { rgb } from './kit.js';
+import { copies, rgb } from './kit.js';
 import { TUBE_R } from './track.js';
 
 const V = (a) => new THREE.Vector3(...a);
@@ -65,7 +65,8 @@ function signal(track) {
   g.applyMatrix4(frameMatrix(track, 4, 0, 0)); return g;
 }
 
-export function buildRoad(track, p) {
+/** A generator, see jobs.js */
+export function* buildRoad(track, p) {
   const g = new THREE.Group(), L = track.length, hw = track.hw, wet = p.weather === 'rain';
   const gaps = track.gaps.map((q) => [q.s0, q.s1]), opens = track.zones.filter((z) => z.type === 'open').map((z) => [z.s0, z.s1]);
   const tz = track.tube, solid = cut(L, tz ? [...gaps, [tz.s0, tz.s1]] : gaps), railed = cut(L, tz ? [...gaps, ...opens, [tz.s0 + 84, tz.s1 - 84]] : [...gaps, ...opens]), bare = opens.flatMap(([a, b]) => cut(L, gaps).map(([s, e]) => [Math.max(s, a), Math.min(e, b)])).filter(([a, b]) => b - a > 1);
@@ -75,37 +76,38 @@ export function buildRoad(track, p) {
   const deck = deckMaterial(p, hw);
   if (wet) deck.roughnessNode = Fn(() => { const n = mx_noise_float(positionWorld.xz.mul(0.16)).mul(0.5).add(0.5); return mix(float(p.rough * 0.35), float(p.rough * 1.9), smoothstep(0.35, 0.6, n)); })();
   const top = []; for (let i = 0; i <= 8; i++) top.push([-hw + 2 * hw * i / 8, 0]);
-  add(extrude(track, top, solid), deck).userData.ink = 0.42;
+  add(extrude(track, top, solid), deck).userData.ink = 0.42; yield;
   const hull = new THREE.MeshStandardNodeMaterial({ color: p.seam, roughness: 0.7, metalness: 0.2, side: THREE.DoubleSide });
   const hx = hw + EDGE[p.edge], side = concrete(p); // the barrier stands on a shoulder outside the driving line
-  add(extrude(track, [[hx, 0], [hx + 0.75, -0.55], [hw * 0.5, -2.3], [-hw * 0.5, -2.3], [-hx - 0.75, -0.55], [-hx, 0]], solid), hull);
+  add(extrude(track, [[hx, 0], [hx + 0.75, -0.55], [hw * 0.5, -2.3], [-hw * 0.5, -2.3], [-hx - 0.75, -0.55], [-hx, 0]], solid), hull); yield;
   for (const sg of [-1, 1]) add(extrude(track, sg > 0 ? [[hw, 0], [hx, 0]] : [[-hx, 0], [-hw, 0]], solid), side).userData.ink = 0.42;
-  // uç kapakları (boşluk ağızları)
+  yield; // uç kapakları (boşluk ağızları)
   const lip = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(p.glow).multiplyScalar(2.4) });
   for (const [a, b] of gaps) for (const [s, y] of [[a - 0.2, track.surface(a - 0.05)?.y || 0], [b + 0.2, 0]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(hw * 2 + 1.4, 0.32, 0.4), lip); m.applyMatrix4(frameMatrix(track, s, 0, y - 0.1)); g.add(m); }
 
   // kenar bariyeri + (varsa) ışıklı çizgi
   const tube = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(p.glow).multiplyScalar(p.glowI), side: THREE.DoubleSide });
-  g.add(edging(track, p, railed));
+  yield; g.add(edging(track, p, railed)); yield; const warn = warnMat();
   for (const sg of [-1, 1]) {
     if (p.neon) { const t = [[hw + 0.02, p.neon], [hw + 0.04, p.neon + 0.2], [hw + 0.24, p.neon + 0.2], [hw + 0.26, p.neon]].map(([x, y]) => [x * sg, y]); if (sg > 0) t.reverse(); add(extrude(track, t, railed), tube, { receiveShadow: false }); }
-    if (bare.length) add(extrude(track, [[hw * sg - 0.5, 0.05], [hw * sg + 0.5, 0.05]], bare, { vScale: 1 / 4 }), warnMat());
+    if (bare.length) add(extrude(track, [[hw * sg - 0.5, 0.05], [hw * sg + 0.5, 0.05]], bare, { vScale: 1 / 4 }), warn);
   }
 
-  // şeritler
+  yield; // şeritler
+  const gust = gustMat(), dock = dockMat(), ice = iceMat();
   for (const f of track.features) {
-    if (f.type === 'gust') add(extrude(track, [[f.x - 3, 0.06], [f.x + 3, 0.06]], [[f.s0, f.s1]], { vScale: 1 }), gustMat());
-    if (f.type === 'dock') add(extrude(track, [[f.x - 3, 0.06], [f.x + 3, 0.06]], [[f.s0, f.s1]], { vScale: 1 }), dockMat());
-    if (f.type === 'ice') add(extrude(track, [[-hw, 0.05], [0, 0.05], [hw, 0.05]], [[f.s0, f.s1]], { vScale: 1 }), iceMat());
+    if (f.type === 'gust') add(extrude(track, [[f.x - 3, 0.06], [f.x + 3, 0.06]], [[f.s0, f.s1]], { vScale: 1 }), gust);
+    if (f.type === 'dock') add(extrude(track, [[f.x - 3, 0.06], [f.x + 3, 0.06]], [[f.s0, f.s1]], { vScale: 1 }), dock);
+    if (f.type === 'ice') add(extrude(track, [[-hw, 0.05], [0, 0.05], [hw, 0.05]], [[f.s0, f.s1]], { vScale: 1 }), ice);
   }
   // start çizgisi
   const chk = canvasTex(256, 64, (c) => { for (let i = 0; i < 16; i++) for (let j = 0; j < 4; j++) { c.fillStyle = (i + j) % 2 ? '#14181f' : '#fbf8ef'; c.fillRect(i * 16, j * 16, 16, 16); } });
   add(extrude(track, [[-hw, 0.05], [hw, 0.05]], [[1, 7]], { vScale: 1 / 6 }), new THREE.MeshStandardNodeMaterial({ map: chk, roughness: 0.6 }));
 
-  const tun = track.zones.find((z) => z.type === 'tunnel'); if (tun) { const tg = tunnel(track, p, tun); g.userData.leaks = tg.userData.leaks; g.add(tg); }
-  if (tz) g.add(pipe(track, p));
-  const roofed = tun || tz, shed = track.zones.find((z) => z.type === 'shed'); g.add(pylons(track, p), boards(track, p), signal(track)); g.add(lamps(track, p, cut(L, [...gaps, ...opens, ...[roofed, shed].filter(Boolean).map((z) => [z.s0, z.s1])])));
-  g.traverse((m) => { if (m.isMesh) m.frustumCulled = m.isInstancedMesh ? !!m.userData.cull : m.frustumCulled; });
+  yield; const tun = track.zones.find((z) => z.type === 'tunnel'); if (tun) { const tg = tunnel(track, p, tun); g.userData.leaks = tg.userData.leaks; g.add(tg); }
+  if (tz) g.add(pipe(track, p)); yield;
+  const roofed = tun || tz, shed = track.zones.find((z) => z.type === 'shed'); g.add(pylons(track, p), boards(track, p), signal(track)); yield; g.add(lamps(track, p, cut(L, [...gaps, ...opens, ...[roofed, shed].filter(Boolean).map((z) => [z.s0, z.s1])])));
+  g.traverse((m) => { if (m.isInstancedMesh) m.frustumCulled = false; });
   return g;
 }
 
@@ -146,7 +148,7 @@ function pipe(track, p) {
   for (let i = 0; i < n; i++) { const q = a + i * 22; dk[i] = track.dark(q); im.setMatrixAt(i, frameMatrix(track, q, 0, TUBE_R, M)); } rg.setAttribute('dk', new THREE.InstancedBufferAttribute(dk, 1));
   rm.colorNode = mix(vec3(0.075, 0.078, 0.07), vec3(0.02, 0.012, 0.012).add(vec3(0.3, 0.1, 0.05).mul(near)), attribute('dk', 'float')); im.userData.ink = 0.4; im.frustumCulled = false; g.add(im);
   const mouth = new THREE.MeshStandardNodeMaterial({ color: '#4d4f4c', roughness: 0.9 }), bulb = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(p.glow).multiplyScalar(2.6) });
-  for (const q of [a - 3, z.s1 - 92]) { const t = new THREE.Mesh(new THREE.TorusGeometry(TUBE_R + 1.7, 1.7, 6, 32), mouth), b = new THREE.InstancedMesh(new THREE.SphereGeometry(0.34, 10, 8), bulb, 22); t.scale.z = 1.6; for (let i = 0; i < 22; i++) { const a2 = i / 22 * 6.2832; b.setMatrixAt(i, M.makeTranslation(Math.cos(a2) * (TUBE_R + 1.4), Math.sin(a2) * (TUBE_R + 1.4), q < z.s0 + 200 ? 2.7 : -2.7)); } b.userData.ink = 0.3; const o = new THREE.Group(); o.add(t, b); o.applyMatrix4(frameMatrix(track, q, 0, TUBE_R)); g.add(o); }
+  for (const q of [a - 3, z.s1 - 92]) { const t = new THREE.Mesh(new THREE.TorusGeometry(TUBE_R + 1.7, 1.7, 6, 32), mouth), b = copies(new THREE.SphereGeometry(0.34, 10, 8), bulb, Array.from({ length: 22 }, (_, i) => { const a2 = i / 22 * 6.2832; return new THREE.Matrix4().makeTranslation(Math.cos(a2) * (TUBE_R + 1.4), Math.sin(a2) * (TUBE_R + 1.4), q < z.s0 + 200 ? 2.7 : -2.7); }), { ink: 0.3, cull: false }); t.scale.z = 1.6; const o = new THREE.Group(); o.add(t, b); o.applyMatrix4(frameMatrix(track, q, 0, TUBE_R)); g.add(o); }
   // pillars
   const pm = new THREE.MeshStandardNodeMaterial({ roughness: 0.55 }), hz = step(0.5, fract(uv().y.mul(9).add(uv().x.mul(2)))), glowN = smoothstep(210, 60, length(positionWorld.sub(cameraPosition))); pm.colorNode = mix(vec3(0.02, 0.018, 0.03), vec3(1, 0.62, 0.03), hz); pm.emissiveNode = vec3(1.5, 0.75, 0.06).mul(hz).mul(glowN);
   const cap = new THREE.MeshStandardNodeMaterial({ color: '#1c1820', roughness: 0.5, metalness: 0.5 });
@@ -222,12 +224,11 @@ function pylons(track, p) {
   }
   const g = new THREE.Group(), mat = new THREE.MeshStandardNodeMaterial({ color: p.seam, roughness: 0.85 }), d = new THREE.Object3D();
   const col = new THREE.CylinderGeometry(1.5, 2.6, 1, 10), arm = new THREE.CylinderGeometry(track.hw * 0.62, 1.4, 1, 6), F = new THREE.Matrix4(), v = new THREE.Vector3();
-  const A = new THREE.InstancedMesh(col, mat, spots.length), B = new THREE.InstancedMesh(arm, mat, spots.length);
-  spots.forEach((s, i) => { // the arm leans with the road, or its end would poke through a banked bend
-    B.setMatrixAt(i, frameMatrix(track, s, 0, -4.2, F).scale(v.set(1, 4.2, 0.32)));
-    v.setFromMatrixPosition(frameMatrix(track, s, 0, -5.6, F)); d.position.set(v.x, v.y / 2 - 4, v.z); d.scale.set(1, v.y + 8, 1); d.updateMatrix(); A.setMatrixAt(i, d.matrix);
+  const A = [], B = []; spots.forEach((s) => { // the arm leans with the road, or its end would poke through a banked bend
+    B.push(frameMatrix(track, s, 0, -4.2).scale(v.set(1, 4.2, 0.32)));
+    v.setFromMatrixPosition(frameMatrix(track, s, 0, -5.6, F)); d.position.set(v.x, v.y / 2 - 4, v.z); d.scale.set(1, v.y + 8, 1); d.updateMatrix(); A.push(d.matrix.clone());
   });
-  g.add(A, B); return g;
+  g.add(copies(col, mat, A, { cull: false }), copies(arm, mat, B, { cull: false })); return g;
 }
 
 function boards(track, p) {
@@ -236,8 +237,8 @@ function boards(track, p) {
   const tex = canvasTex(256, 128, (c) => { c.fillStyle = '#14181f'; c.fillRect(0, 0, 256, 128); c.fillStyle = '#ffc917'; for (const x of [20, 104, 188]) { c.beginPath(); c.moveTo(x, 14); c.lineTo(x + 26, 14); c.lineTo(x + 56, 64); c.lineTo(x + 26, 114); c.lineTo(x, 114); c.lineTo(x + 30, 64); c.fill(); } });
   const mat = new THREE.MeshStandardNodeMaterial({ map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: p.lamp > 2 ? 1.3 : 0.35, side: THREE.DoubleSide, roughness: 0.6 });
   const right = new THREE.PlaneGeometry(6.4, 2.2), left = right.clone(); { const a = left.attributes.uv; for (let i = 0; i < a.count; i++) a.setX(i, 1 - a.getX(i)); }
-  const g = new THREE.Group(), m = new THREE.Matrix4(), r = new THREE.Matrix4();
-  for (const sg of [-1, 1]) { const q = list.filter((l) => l[1] === sg); if (!q.length) continue; const im = new THREE.InstancedMesh(sg < 0 ? right : left, mat, q.length); q.forEach(([s], i) => { frameMatrix(track, s, sg * (track.hw + 1.7), 2.5, m); m.multiply(r.makeRotationY(sg * -0.95)); im.setMatrixAt(i, m); }); g.add(im); }
+  const g = new THREE.Group(), r = new THREE.Matrix4();
+  for (const sg of [-1, 1]) { const q = list.filter((l) => l[1] === sg); if (q.length) g.add(copies(sg < 0 ? right : left, mat, q.map(([s]) => frameMatrix(track, s, sg * (track.hw + 1.7), 2.5).multiply(r.makeRotationY(sg * -0.95))), { cull: false })); }
   return g;
 }
 

@@ -7,12 +7,13 @@ import { Engine, QUALITY } from './engine.js';
 import { PALETTES, setPalette, setMood, makeSky, makeEnvScene, U } from './sky.js';
 import { buildRoad, toWorld, frameMatrix } from './road.js';
 import { buildWorld } from './world.js';
-import { buildCraft, JET } from './crafts.js';
+import { buildCraft, twin, JET } from './crafts.js';
 import { Particles, Trail, Storm, Rings, makeWeather } from './fx.js';
 import { Audio } from './audio.js';
 import { Input } from './input.js';
 import { PILOTS, portrait, bust, preload } from './pilots.js';
 import { inkify } from './ink.js';
+import { Jobs } from './jobs.js';
 
 const $ = (id) => document.getElementById(id), body = document.body, Q = new URLSearchParams(location.search);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('fmini.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('fmini.' + k, JSON.stringify(v)); } catch {} } };
@@ -24,25 +25,45 @@ const pick = { mode: 'duel', track: 'kizil', level: 'kaptan', craft: ['yengec', 
 const KMH = 3.6 * 1.5, fmt = (t) => (t == null || !isFinite(t) ? '–' : `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`);
 
 const eng = new Engine($('gl')), audio = new Audio(), input = new Input(), scene = new THREE.Scene();
-let state = 'load', track, pal, stage, sky, sun, envScene, pmrem, parts, storm, rings, race = null, pilots = [], ghost = null, tape = null, clock = 0, paused = false, shakeAll = 0;
+let state = 'load', track, pal, stage, sky, sun, envScene, pmrem, envMap = null, parts, storm, rings, race = null, pilots = [], ghost = null, tape = null, clock = 0, paused = false, shakeAll = 0;
 const glim = new THREE.PointLight('#ffb48a', 0, 16, 1.4), beam = new THREE.SpotLight('#fff0cf', 0, 190, 0.42, 0.7, 1), covered = (s) => track.zone('tunnel', s) || track.curl(s) > 0;
-const fill = new THREE.AmbientLight('#ffe8cc', 0.5), cams = [0, 1].map(() => new THREE.PerspectiveCamera(66, 1, 0.35, 9000)), rigs = [{}, {}], slots = [null, null, null];
+const fill = new THREE.AmbientLight('#ffe8cc', 0.5), rigs = [{}, {}], slots = [null, null, null];
 audio.setVol({ music: opt.music, sfx: opt.sfx });
+// Two sets of cameras: three.js keeps the shaders of each camera, so going from a track with a dark pipe (two more lamps, on layer 1) to one without compiles nothing again
+glim.layers.set(1); beam.layers.set(1);
+const lenses = [false, true].map((pipe) => [0, 1].map(() => { const c = new THREE.PerspectiveCamera(66, 1, 0.35, 9000); if (pipe) c.layers.enable(1); return c; })), cams = [...lenses[0]]; for (const [a, b] of lenses) b.userData.first = a;
 
 /* ---------- sahne ---------- */
-function dispose(o) { o.traverse((m) => { m.geometry?.dispose(); for (const q of [m.material].flat()) if (q) { q.map?.dispose(); q.dispose(); } if (m.isInstancedMesh) m.dispose(); }); }
-function loadTrack(id) {
-  if (track?.def.id === id) return;
-  if (stage) { scene.remove(stage.root); dispose(stage.root); scene.remove(stage.weather); dispose(stage.weather); if (stage.rain) { scene.remove(stage.rain); dispose(stage.rain); } }
-  track = new Track(TRACKS.find((t) => t.id === id)); pal = PALETTES[id]; setPalette(pal);
-  const root = new THREE.Group(), world = buildWorld(track, pal, id, eng.q); const road = buildRoad(track, pal); root.add(road, world.group); scene.add(root);
-  const weather = makeWeather(pal.weather, eng.q.weather); scene.add(weather); stage = { root, world, weather, leaks: road.userData.leaks || [], rain: null };
-  if (id === 'fener') { stage.rain = makeWeather('rain', eng.q.weather); stage.rain.visible = false; scene.add(stage.rain); }
-  beam.visible = glim.visible = !!track.tube; // the lamp only exists on tracks with a dark pipe
-  for (const o of [root, weather, stage.rain]) if (o) inkify(o, 0.85);
-  tens = 0; mood = setMood(id, 0);
-  sun.color.set(pal.sun); sun.intensity = pal.sunI; scene.environmentIntensity = pal.env; fill.intensity = pal.fill; eng.r.toneMappingExposure = pal.exposure; scene.fog.color.set(pal.horizon); scene.fog.density = pal.fog;
-  const old = scene.environment; scene.environment = pmrem.fromScene(envScene, 0, 0.1, 100).texture; old?.dispose();
+// Tracks and cars are built once and kept. Tracks are built in small steps while the menus run (jobs.js), and shown when every shader is ready.
+const jobs = new Jobs(), stages = new Map(), failed = new Set(), air = new Map(), fleet = new Map(), warm = new WeakMap();
+const meshes = (l) => { const o = []; for (const q of l) if (q) { q.updateMatrixWorld(true); q.traverse((m) => { if (m.isMesh) o.push(m); }); } return o; };
+function weather(kind) { if (!air.has(kind)) { const w = makeWeather(kind, eng.q.weather); inkify(w, 0.85); air.set(kind, w); } return air.get(kind); }
+/** Compiles whatever player `eye` can see on this track and has not been compiled yet */
+function* ready(st, eye) {
+  const cam = st.cams[eye]; if (!warm.has(cam)) warm.set(cam, new WeakSet()); const done = warm.get(cam);
+  const l = meshes([st.root, st.weather, st.rain, sky, parts.mesh, storm.group, rings.group, ...[...fleet.values()].flat().flatMap((c) => [c.g, c.g.userData.shadow, ...c.trails.map((t) => t.mesh)])]).filter((m) => !done.has(m)); if (!l.length) return;
+  yield* eng.warm(scene, cam, l); for (const m of l) done.add(m);
+}
+function* raise(st) {
+  const world = yield* buildWorld(st.track, st.pal, st.id, eng.q), road = yield* buildRoad(st.track, st.pal), root = new THREE.Group(); root.add(road, world.group); inkify(root, 0.85); yield;
+  Object.assign(st, { root, world, leaks: road.userData.leaks || [], weather: weather(st.pal.weather), rain: st.id === 'fener' ? weather('rain') : null }); yield* ready(st, 0); st.ready = true;
+}
+/** The track with this id; work on it starts now if nobody asked before */
+function want(id) {
+  if (!stages.has(id)) { const t = new Track(TRACKS.find((q) => q.id === id)), st = { id, track: t, pal: PALETTES[id], cams: lenses[t.tube ? 1 : 0], ready: false }; stages.set(id, st); st.job = jobs.add(raise(st)); st.job.done.catch((e) => { stages.delete(id); failed.add(id); console.error(e); }); }
+  return stages.get(id);
+}
+/** The same track for the second half of a split screen */
+const second = (st) => (st.two ??= jobs.add(ready(st, 1)));
+/** Waits for a job; the loading screen only shows if there is really something to wait for */
+async function hold(job) { jobs.first(job); jobs.step(job); if (!job.over) { if (state !== 'load') go('load'); await jobs.finish(job); } return job.done; }
+/** Light from the sky. Always the same texture: a new one would make three.js compile every material again */
+function skylight() { envMap = pmrem.fromScene(envScene, 0, 0.1, 100, { renderTarget: envMap }); scene.environment = envMap.texture; }
+function enter(st) {
+  if (stage === st) return; if (stage) scene.remove(...[stage.root, stage.weather, stage.rain].filter(Boolean));
+  stage = st; ({ track, pal } = st); setPalette(pal); scene.add(st.root, st.weather); if (st.rain) { st.rain.visible = false; scene.add(st.rain); } cams.splice(0, 2, ...st.cams);
+  tens = 0; mood = setMood(st.id, 0);
+  sun.color.set(pal.sun); sun.intensity = pal.sunI; scene.environmentIntensity = pal.env; fill.intensity = pal.fill; eng.r.toneMappingExposure = pal.exposure; scene.fog.color.set(pal.horizon); scene.fog.density = pal.fog; skylight();
   // scene.background kullanma: her görünümde tüm hedefi temizler ve bölünmüş ekranda ilk yarıyı siler
   eng.r.setClearColor(new THREE.Color(pal.under || '#000').multiplyScalar(0.5), 1); mapBase = null;
 }
@@ -76,13 +97,18 @@ function talk(i, look, key, sec = 1.9, prio = 0) {
   el.until = real + sec; el.prio = prio; if (el.look !== id + look) { el.look = id + look; el.querySelector('.pic').innerHTML = portrait(id, look); } el.querySelector('p').innerHTML = `<b>${T('pilots.' + id)[0].split(/[ ・]/)[0]}</b>${line}`; el.classList.add('on'); el.classList.toggle('push', look === 'push' && !opt.calm);
   audio.babble(PILOTS[id].voice, line, el.classList.contains('right') ? 0.45 : -0.45);
 }
-function setCraft(slot, id, holo = false) {
-  const c = slots[slot]; if (c?.id === id) return c;
-  if (c) { scene.remove(c.g, c.g.userData.shadow); c.trails.forEach((t) => scene.remove(t.mesh)); }
-  const g = buildCraft(id); g.matrixAutoUpdate = false;
+function build(id, holo) {
+  const k = holo ? id + '*' : id, all = fleet.get(k) || fleet.set(k, []).get(k), first = fleet.get(id)?.[0], g = first ? twin(first.g) : buildCraft(id); g.matrixAutoUpdate = false;
   if (holo) { const m = new THREE.MeshBasicNodeMaterial({ color: '#7fd8ff', transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending }); g.traverse((o) => { if (o.isMesh) { o.material = m; o.castShadow = false; } }); }
-  else scene.add(g.userData.shadow);
-  const trails = holo ? [] : g.userData.tips.map(() => new Trail(JET[id])); if (!holo) for (const s of [-1, 1]) trails.push(Object.assign(new Trail('#000', 60, { width: 0.26, dark: true }), { wheel: s })); trails.forEach((t) => { scene.add(t.mesh); inkify(t.mesh); }); scene.add(g); inkify(g); inkify(g.userData.shadow); return (slots[slot] = { id, g, trails, spin: 0, roll: 0, pitch: 0, bob: slot * 2 });
+  const trails = holo ? [] : g.userData.tips.map(() => new Trail(JET[id])); if (!holo) for (const s of [-1, 1]) trails.push(Object.assign(new Trail('#000', 60, { width: 0.26, dark: true }), { wheel: s })); trails.forEach((t) => inkify(t.mesh)); inkify(g); inkify(g.userData.shadow);
+  const c = { id, holo, g, trails }; all.push(c); return c;
+}
+const things = (c) => [c.g, ...(c.holo ? [] : [c.g.userData.shadow]), ...c.trails.map((t) => t.mesh)];
+/** Puts a car in a slot, or empties it. Cars wait in the fleet while nobody drives them */
+function setCraft(slot, id, holo = false) {
+  const old = slots[slot]; if (old && old.id === id && old.holo === holo) return old; if (old) scene.remove(...things(old)); slots[slot] = null; if (!id) return null;
+  const c = fleet.get(holo ? id + '*' : id)?.find((q) => !slots.includes(q)) || build(id, holo); Object.assign(c, { spin: 0, roll: 0, pitch: 0, bob: slot * 2, lean: 0, squat: 0, yaw: 0, on: undefined, park: null });
+  c.trails.forEach((t) => t.reset()); for (const o of things(c)) { o.visible = true; scene.add(o); } return (slots[slot] = c);
 }
 function showCrafts(n) { slots.forEach((c, i) => { if (!c) return; const v = i === 2 ? !!ghost : i < n; c.g.visible = v; c.g.userData.shadow.visible = v; c.trails.forEach((t) => (t.mesh.visible = v)); }); }
 
@@ -100,7 +126,7 @@ function placeCraft(c, r, dt) {
   u.body.rotation.set(c.squat, 0, c.lean); u.body.position.y = jit; c.spin -= r.v * dt / 0.55; for (const w of u.wheels) { w.spin.rotation.x = c.spin; if (w.front) w.piv.rotation.y = -r.steer * 0.34 + c.yaw * 0.8; w.piv.position.y = w.r - 0.6 - (r.air ? 0.12 : 0) + (r.air ? 0 : Math.random() * 0.012); }
   c.g.visible = c.on !== false && !(r.out > 0 && r.y < -40) && !(r.safe > 0 && Math.sin(clock * 40) > 0.4);
   u.set(r.out > 0 ? 0 : r.gasOn || 0, !(r.out > 0) && (r.boosting || r.gustT > 0) ? 1 : 0);
-  const sf = track.surface(r.dist), sh = u.shadow; if (sf && r.y > -1) { frameMatrix(track, r.dist, r.x, sf.y + 0.07, sh.matrix); sh.matrixWorldNeedsUpdate = true; u.shadowFade.value = clamp(1 - (r.y - sf.y) * 0.05, 0.25, 1); sh.visible = c.g.visible; } else sh.visible = false;
+  const sf = track.surface(r.dist), sh = u.shadow; if (sf && r.y > -1) { frameMatrix(track, r.dist, r.x, sf.y + 0.07, sh.matrix); sh.matrixWorldNeedsUpdate = true; sh.userData.fade = clamp(1 - (r.y - sf.y) * 0.05, 0.25, 1); sh.visible = c.g.visible; } else sh.visible = false;
   const glow = r.v < 20 ? 0 : r.boosting || r.gustT > 0 ? 0.85 : r.drifting ? 0.7 : 0.12 + r.draft * 0.3; up.setFromMatrixColumn(M, 1);
   const skid = (r.drifting || r.spin > 0) && !r.air ? 0.6 : 0; v3.setFromMatrixColumn(M, 0);
   if (skid && dt > 0 && live()) for (const s of [-1, 1]) if (Math.random() < 0.7) { v1.set(s * u.rear[0], -0.45, u.rear[1] + 0.5).applyMatrix4(M); const f = track.frame(r.dist); v2.set(...f.t).multiplyScalar(r.v * 0.55).add(new THREE.Vector3(Math.random() * 4 - 2, 1 + Math.random() * 3, Math.random() * 4 - 2)); parts.emit(v1, v2, 0.5 + Math.random() * 0.5, 0.75, [0.72, 0.74, 0.78]); }
@@ -294,24 +320,39 @@ function drawMap() {
 function show(id) { for (const s of ['load', 'title', 'setup', 'pause', 'result']) $(s).hidden = s !== id; }
 function go(s) { state = s; body.dataset.state = s; input.capture = s === 'race'; show(s === 'race' ? null : s); if (s !== 'race') body.classList.remove('count'); const f = { title: 'play', setup: 'race', result: 'next' }[s]; if (f && !coarse) $(f).focus({ preventScroll: true }); }
 function demo() {
-  ghost = null; const A = CRAFTS[Math.floor(Math.random() * 2)], B = CRAFTS[2 + Math.floor(Math.random() * 2)]; setCraft(0, A.id); setCraft(1, B.id); if (slots[2]) slots[2].g.visible = false;
+  ghost = null; const A = CRAFTS[Math.floor(Math.random() * 2)], B = CRAFTS[2 + Math.floor(Math.random() * 2)]; setCraft(1, null); setCraft(0, A.id); setCraft(1, B.id); if (slots[2]) slots[2].g.visible = false;
   race = new Race(track, [new Racer(track, A, { x: -4, dist: track.length * 0.02 }), new Racer(track, B, { x: 4, dist: track.length * 0.018 })], { laps: 99, countdown: 0 }); race.racers.forEach((r) => (r.v = 90)); pilots = [new Pilot(LEVELS[1], 1), new Pilot(LEVELS[1], 2)]; showCrafts(2); shot = { i: 0, t: 0 };
 }
 function title() { const look = ['win', 'calm', 'push']; $('cast').innerHTML = ['vatoz', 'yengec', 'kilic', 'marti'].map((k, i) => bust(k, i === 3 ? 'win' : look[Math.floor(Math.random() * 3)])).join(''); resetDirector(); paused = false; audio.enginesOff(); audio.play('menu'); demo(); go('title'); }
-async function setup() {
-  resetDirector(); paused = false; audio.enginesOff(); audio.play('menu'); go('setup'); renderSetup(); race = null; ghost = null; loadTrack(pick.track); garageCrafts();
+function setup() {
+  resetDirector(); paused = false; audio.enginesOff(); audio.play('menu'); go('setup'); renderSetup(); race = null; ghost = null; visit(pick.track);
+}
+/** Garage on this track. If it is still being built, the old one stays until it is done */
+function visit(id) {
+  const st = want(id), here = () => state === 'setup' && pick.track === id, show = () => { if (here()) { if (stage !== st) eng.fx.fadeA.value = 1; enter(st); garageCrafts(); } }; $('tracks').classList.toggle('busy', !st.ready);
+  if (st.ready) return show(); jobs.first(st.job); garageCrafts(); st.job.done.then(() => { if (here()) $('tracks').classList.remove('busy'); show(); }, () => {});
 }
 function garageCrafts() {
-  const two = pick.mode === 'two'; setCraft(0, pick.craft[0]); if (two) setCraft(1, pick.craft[1]); if (slots[2]) slots[2].g.visible = false;
+  const two = pick.mode === 'two'; if (slots[1]?.id !== pick.craft[1] || !two) setCraft(1, null); setCraft(0, pick.craft[0]); if (two) setCraft(1, pick.craft[1]); if (slots[2]) slots[2].g.visible = false;
   slots.forEach((c, i) => { if (!c || i > 1) return; c.on = i === 0 || two; c.g.visible = c.on; c.g.userData.shadow.visible = c.on; c.park = new Racer(track, CRAFTS[0], { dist: -16, x: two ? (i ? 2.9 : -2.9) * (U.sunDir.value.dot(v3.set(...track.frame(-16).r)) < 0 ? -1 : 1) * -1 : 0 }); c.trails.forEach((t) => { t.reset(); t.mesh.visible = false; }); });
 }
-function startRace() {
-  store.set('pick2', pick); loadTrack(pick.track); audio.start(); cams.forEach((c) => c.clearViewOffset()); paused = false; pickResult = null;
-  const two = pick.mode === 'two', solo = pick.mode === 'time', C = (id) => CRAFTS.find((c) => c.id === id), lv = LEVELS.find((l) => l.id === pick.level);
-  let rival = pick.craft[1]; if (!two && rival === pick.craft[0]) rival = CRAFTS[(CRAFTS.findIndex((c) => c.id === rival) + 1) % 4].id;
+let starting = false;
+async function startRace() {
+  if (starting) return; starting = true;
+  try {
+    const two = pick.mode === 'two', solo = pick.mode === 'time', C = (id) => CRAFTS.find((c) => c.id === id), lv = LEVELS.find((l) => l.id === pick.level), g = solo ? store.get('ghost.' + pick.track, null) : null, st = want(pick.track);
+    let rival = pick.craft[1]; if (!two && rival === pick.craft[0]) rival = CRAFTS[(CRAFTS.findIndex((c) => c.id === rival) + 1) % 4].id;
+    store.set('pick2', pick); audio.start(); await hold(st.job); if (two) await hold(second(st));
+    if (two && rival === pick.craft[0] && fleet.get(rival).length < 2) build(rival, false); if (g && !fleet.has(g.craft + '*')) build(g.craft, true);
+    for (let i = 0; i < humans(); i++) await hold(jobs.add(ready(st, i))); // only finds work if one of those cars is new
+    enter(st); for (const i of [0, 1, 2]) setCraft(i, null); setCraft(0, pick.craft[0]); if (!solo) setCraft(1, rival); if (g) setCraft(2, g.craft, true); lineUp(C, lv, rival, g);
+  } catch (e) { broken(e); } finally { starting = false; }
+}
+function lineUp(C, lv, rival, g) {
+  cams.forEach((c) => c.clearViewOffset()); paused = false; pickResult = null; const two = pick.mode === 'two', solo = pick.mode === 'time';
   const rs = [new Racer(track, C(pick.craft[0]), { x: solo ? 0 : -5, name: two ? T('p1') : T('you') })]; if (!solo) rs.push(new Racer(track, C(two ? pick.craft[1] : rival), { x: 5, name: two ? T('p2') : T('crafts.' + rival)[0] }));
-  race = new Race(track, rs); pilots = [null, !two && !solo ? new Pilot(lv, 5) : null]; setCraft(0, rs[0].craft.id); if (rs[1]) setCraft(1, rs[1].craft.id); slots.forEach((c) => { if (c) c.on = true; });
-  ghost = null; tape = null; if (solo) { tape = []; const g = store.get('ghost.' + track.def.id, null); if (g) { ghost = { ...g, now: [-24, 0, 0, 0], r: new Racer(track, C(g.craft)) }; if (slots[2]?.id !== g.craft) setCraft(2, g.craft, true); } }
+  race = new Race(track, rs); pilots = [null, !two && !solo ? new Pilot(lv, 5) : null]; slots.forEach((c) => { if (c) c.on = true; });
+  ghost = g ? { ...g, now: [-24, 0, 0, 0], r: new Racer(track, C(g.craft)) } : null; tape = solo ? [] : null;
   showCrafts(rs.length); rigs.forEach((g) => (g.reset = true)); makeHuds(two ? 2 : 1); U.flash.value = 0; count = -1; resetDirector(); go('race'); body.classList.add('count'); document.activeElement?.blur?.();
   $('start').querySelector('p').textContent = T(body.classList.contains('touching') ? 'gaugeTouch' : 'gauge');
   cut(0, 'introA', 1); if (two) cut(1, 'introA', 1); talk(0, 'calm', 'start', 2.1); if (two) setTimeout(() => talk(1, 'calm', 'start', 2.1), 500);
@@ -358,7 +399,7 @@ function renderSetup() {
   const two = pick.mode === 'two'; $('setup').classList.toggle('solo', !two);
   seg($('mode'), MODES.map((k) => [k, T(k)]), pick.mode, (v) => { pick.mode = v; renderSetup(); garageCrafts(); $('mode').querySelector('[aria-pressed=true]').focus(); });
   $('tracks').innerHTML = TRACKS.map((t, i) => `<button data-v="${t.id}" aria-pressed="${t.id === pick.track}">${paths[i]}<span>${T('tracks.' + t.id)[0]}</span></button>`).join('');
-  $('tracks').onclick = (e) => { const b = e.target.closest('button'); if (!b || b.dataset.v === pick.track) return; pick.track = b.dataset.v; [...$('tracks').children].forEach((c) => c.setAttribute('aria-pressed', c === b)); info(); audio.sfxPlay('move'); eng.fx.fadeA.value = 1; setTimeout(() => { loadTrack(pick.track); garageCrafts(); }, 30); };
+  $('tracks').onclick = (e) => { const b = e.target.closest('button'); if (!b || b.dataset.v === pick.track) return; pick.track = b.dataset.v; [...$('tracks').children].forEach((c) => c.setAttribute('aria-pressed', c === b)); info(); audio.sfxPlay('move'); visit(pick.track); };
   const info = () => { const [, lv, blurb] = T('tracks.' + pick.track), b = store.get('best', {})[pick.track]; $('trackInfo').innerHTML = `<b>${lv}</b> ${blurb} ${b ? T('yourBest', fmt(b.total)) : ''}`; }; info();
   $('lvBox').hidden = pick.mode !== 'duel'; seg($('level'), LEVELS.map((l) => [l.id, T('levels.' + l.id)]), pick.level, (v) => (pick.level = v));
   const el = document.querySelector('.crafts'); el.innerHTML = (two ? [0, 1] : [0]).map((i) => { const c = CRAFTS.find((q) => q.id === pick.craft[i]); return `<div class="craft" data-i="${i}">${two ? `<div class="who">${T('p' + (i + 1))}</div>` : ''}<div class="star">${bust(c.id, cheer === i ? 'win' : 'calm')}<div class="tag"><div class="name">${T('crafts.' + c.id)[0]}</div><p><b>${T('pilots.' + c.id)[0]}</b> ${T('pilots.' + c.id)[1]}</p></div></div><div class="bars">${T('stats').map((n, k) => `<span>${n}</span><i style="--v:${c.bars[k] * 10}%"></i>`).join('')}</div><div class="pick"><button data-d="-1" aria-label="${T('prev')}">◀</button><span>${T('crafts.' + c.id)[1]}</span><button data-d="1" aria-label="${T('nextC')}">▶</button></div></div>`; }).join('');
@@ -389,14 +430,21 @@ function wire() {
 }
 
 /* ---------- döngü ---------- */
-let last = 0, slow = 0, fast = 0, asleep = false;
+let last = 0, slow = 0, asleep = false, worked = false, touched = 0; // touched: when the player last did something
+for (const e of ['pointerdown', 'pointermove', 'keydown']) addEventListener(e, () => { touched = performance.now(); }, { capture: true, passive: true });
+/** Between races: build the picked track first, then the others in order, gently enough that the menus stay smooth, and not while somebody is choosing */
+function chores() {
+  if (state !== 'title' && state !== 'setup' && state !== 'result') return false; const i = TRACKS.findIndex((t) => t.id === pick.track), st = stages.get(pick.track);
+  if (!jobs.list.length) { const next = TRACKS.map((_, k) => TRACKS[(i + k) % TRACKS.length].id).find((id) => !stages.has(id) && !failed.has(id)); if (st?.ready && humans() === 2 && !st.two) second(st); else if (next) want(next); }
+  if (state === 'setup' && !st?.ready) return jobs.tick(0.6); return performance.now() - touched > 1200 && jobs.tick(0.12);
+}
 function frame(now) {
   if (asleep) { if (!window.frameElement?.getClientRects().length) return; asleep = false; last = now; audio.c?.resume(); }
-  if (upright.matches && state !== 'load') { last = now; return; }
-  const raw = (now - last) / 1000; last = now; const dt = clamp(raw, 0, 0.06); if (!Q.has('sabit')) adapt(raw); step(dt); draw(paused ? 0 : dt);
+  if (state === 'load' || upright.matches) { last = now; return; }
+  const raw = (now - last) / 1000; last = now; const dt = clamp(raw, 0, 0.06); if (!Q.has('sabit') && !worked) adapt(raw); step(dt); draw(paused ? 0 : dt); worked = chores(); // a frame that also built something says nothing about the graphics card
   for (const b of input.end()) { if (state === 'race' && !paused) { if (b === 9) setPause(true); } else if (b === 0) document.activeElement?.click?.(); else if (b === 1) escape_(); else if (b === 9 && paused) setPause(false); else if (b >= 12 && b <= 15) focusMove(...[[0, -1], [0, 1], [-1, 0], [1, 0]][b - 12]); }
 }
-function adapt(raw) { if (document.hidden || raw > 0.3) return; if (raw > 0.0235) { slow += raw; fast = 0; } else { slow = Math.max(0, slow - raw); fast += raw; } if (slow > 1.6 && eng.scale > 0.5) { eng.scale *= 0.85; slow = 0; eng.resize(); } }
+function adapt(raw) { if (document.hidden || raw > 0.3) return; if (raw > 0.0235) slow += raw; else slow = Math.max(0, slow - raw); if (slow > 1.6 && eng.scale > 0.5) { eng.scale *= 0.85; slow = 0; eng.resize(); } }
 function step(dt) {
   if (paused) { sdt = 0; return; } real += dt; slowT -= dt; if (slowT <= 0) slowTo = 1; if (state !== 'race') slowTo = 1; ts += (slowTo - ts) * (1 - Math.exp(-dt * (slowTo < ts ? 20 : 7))); if (Math.abs(1 - ts) < 0.004) ts = 1;
   sdt = dt * ts; passRest -= dt; chatRest -= dt; eng.fx.tick.value = real % 1000; audio.slow(ts); clock += sdt; U.time.value = clock; tick(sdt); tension(sdt);
@@ -430,6 +478,7 @@ function dive(cam) {
   if (r) { toWorld(track, r.dist + 2, r.x, 1.3, beam.position); toWorld(track, r.dist + 42, r.x + Math.sin(r.hd) * 40, 1, beam.target.position); beam.updateMatrixWorld(); beam.target.updateMatrixWorld(); toWorld(track, r.dist - 3.5, r.x, r.y + 3.6, glim.position); glim.updateMatrixWorld(); }
 }
 let camS = 0, views = [];
+const broken = (e) => { console.error(e); go('load'); $('loadMsg').textContent = T('failed', e.message); };
 
 async function boot() {
   wire(); if (!('gpu' in navigator) && !document.createElement('canvas').getContext('webgl2')) { $('loadMsg').textContent = T('unsupported'); return; }
@@ -437,8 +486,9 @@ async function boot() {
   sky = makeSky(); envScene = makeEnvScene(); pmrem = new THREE.PMREMGenerator(eng.r); scene.fog = new THREE.FogExp2('#fff', 0.0005);
   sun = new THREE.DirectionalLight('#fff', 2); if (eng.q.shadow) { sun.castShadow = true; sun.shadow.mapSize.setScalar(eng.q.shadow); const c = sun.shadow.camera; c.left = c.bottom = -34; c.right = c.top = 34; c.near = 1; c.far = 190; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; }
   parts = new Particles(eng.q.bloom ? 1400 : 700); storm = new Storm(); rings = new Rings(); sky.userData.ink = 0; for (const o of [sky, parts.mesh, storm.group, rings.group]) inkify(o); eng.fx.ink.value = opt.ink ? 1 : 0; scene.add(rings.group, fill, sky, sun, sun.target, beam, beam.target, glim, parts.mesh, storm.group);
-  loadTrack(TRACKS.some((t) => t.id === pick.track) ? pick.track : 'fener'); eng.resize(); title(); $('load').hidden = true;
-  if (Q.has('test')) { window.__g = { eng, scene, cams, go, pick, startRace, setup, title, step, draw, input, get race() { return race; }, get state() { return state; }, set pilots(p) { pilots = p; }, get pilots() { return pilots; }, Pilot, LEVELS, get track() { return track; }, loadTrack, U, audio, rigs, plans, wham, impact, slowmo, cut, opt, get ts() { return ts; }, talk, get tens() { return tens; }, get stage() { return stage; }, set tens(v) { tens = v; mood = setMood(track.def.id, v); } }; }
+  if (!TRACKS.some((t) => t.id === pick.track)) pick.track = 'fener'; eng.resize(); setPalette(PALETTES[pick.track]); setMood(pick.track, 0); skylight();
+  for (const c of CRAFTS) build(c.id, false); const st = want(pick.track); await jobs.finish(st.job); enter(st); demo(); draw(0); await eng.idle(); title();
+  if (Q.has('test')) { window.__g = { eng, scene, cams, go, pick, startRace, setup, title, step, draw, input, get race() { return race; }, get state() { return state; }, set pilots(p) { pilots = p; }, get pilots() { return pilots; }, Pilot, LEVELS, get track() { return track; }, jobs, stages, async loadTrack(id) { const st = want(id); await jobs.finish(st.job); enter(st); }, U, audio, rigs, plans, wham, impact, slowmo, cut, opt, get ts() { return ts; }, talk, get tens() { return tens; }, get stage() { return stage; }, set tens(v) { tens = v; mood = setMood(track.def.id, v); } }; }
   else { last = performance.now(); eng.r.setAnimationLoop(frame); }
 }
-boot().catch((e) => { console.error(e); $('load').hidden = false; $('loadMsg').textContent = T('failed', e.message); });
+boot().catch(broken);

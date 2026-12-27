@@ -68,8 +68,16 @@ URL options: `?lang=en|ja`, `?webgl` (force WebGL2), `?gfx=high|balanced|light` 
 | `js/road.js`, `js/surface.js` | road shape; road surfaces, barriers and lamp posts per track |
 | `js/waste.js`, `js/world.js`, `js/sets.js`, `js/kit.js` | ground, shared scenery, the cliffs and big structures of each track, and the parts they are built from |
 | `js/sky.js`, `js/crafts.js`, `js/fx.js` | sky and palettes, cars, effects |
+| `js/jobs.js` | long work in small steps: tracks are built and their shaders compiled a little at a time |
 | `js/engine.js`, `js/ink.js` | renderer, split screen, and the comic look: contour lines, hatching, flat tones, impact frames |
 | `js/pilots.js`, `img/pilots/` | the four pilots: cards, voices, and one picture per mood (calm, push, win, lose) |
 | `js/audio.js` | synthesised engine, effects and the 7/8 music |
+
+## Keeping it smooth
+
+- Tracks and cars are built once and kept. The picked track comes first, the others follow in the background while the menus run; nothing is built during a race.
+- A track is only shown when every shader is ready (`warm()` in `js/engine.js`). Anything new that can appear in a race has to be in the list in `ready()` in `js/main.js`, or it will stutter the first time it is seen.
+- Functions that build a track are generators: `yield` between steps of a few milliseconds.
+- For many copies of a shape use `copies()` or `many()` from `js/kit.js`, not `THREE.InstancedMesh`: three.js writes a new shader for every one of those.
 
 Libraries: [three.js](https://threejs.org) (MIT). Fonts: Sofia Sans and M PLUS 1p (SIL Open Font License). Licences are next to the files.

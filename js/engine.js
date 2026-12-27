@@ -16,10 +16,12 @@ export class Engine {
     this.q = QUALITY[quality];
     this.r = new THREE.WebGPURenderer({ canvas: this.canvas, antialias: false, forceWebGL: webgl, powerPreference: 'high-performance' });
     await this.r.init();
+    // both halves of a split screen use one list of lights: shaders are kept per list, so the second player needs none of their own
+    const L = this.r.lighting, get = L.getNode.bind(L); L.getNode = (scene, camera) => get(scene, camera.userData.first || camera);
     this.backend = this.r.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2';
     this.r.toneMapping = THREE.ACESFilmicToneMapping; this.r.shadowMap.enabled = this.q.shadow > 0; this.r.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.rt = new THREE.RenderTarget(4, 4, { type: THREE.HalfFloatType, samples: this.q.msaa, depthBuffer: true, count: 2 });
-    this.rt.textures[0].name = 'output'; this.rt.textures[1].name = 'ink';
+    const target = () => { const t = new THREE.RenderTarget(4, 4, { type: THREE.HalfFloatType, samples: this.q.msaa, depthBuffer: true, count: 2 }); t.textures[0].name = 'output'; t.textures[1].name = 'ink'; return t; };
+    this.rt = target(); this.speck = target(); // speck: where shaders are tried out, see warm()
     this.fx = { split: uniform(0), blurA: uniform(0), blurB: uniform(0), fadeA: uniform(0), fadeB: uniform(0), lineA: uniform(0), lineB: uniform(0), asp: uniform(1.7), tick: uniform(0), mood: uniform(0), wetA: uniform(0), wetB: uniform(0), ink: uniform(1), res: uniform(new THREE.Vector2(1280, 720)), hitA: uniform(0), hitB: uniform(0), focusA: uniform(0), focusB: uniform(0) };
     this.post = new THREE.PostProcessing(this.r); this.compose();
   }
@@ -77,6 +79,21 @@ export class Engine {
     if (!this.rt || (this.W === W && this.H === H)) return; // no rt: turned while loading, main.js sizes it again once ready
     this.W = W; this.H = H; this.r.setPixelRatio(1); this.r.setSize(W, H, false); this.rt.setSize(W, H); this.fx.res.value.set(W, H);
   }
+  /** Runs fn as if nothing but these meshes and the lights were in the scene, in view or not, on a target of a few pixels. Their world matrices must be up to date. */
+  alone(scene, meshes, shade, fn) {
+    const { r } = this, all = scene.children, lights = all.filter((o) => o.isLight), was = meshes.map((m) => [m, m.visible, m.frustumCulled]), auto = lights.map((l) => l.shadow?.autoUpdate);
+    try { scene.children = [...lights, ...meshes]; for (const m of meshes) { m.visible = true; m.frustumCulled = false; } for (const l of lights) if (l.shadow) l.shadow.autoUpdate = shade; r.setMRT(SCENE_MRT); r.setRenderTarget(this.speck); return fn(r); } finally { r.setRenderTarget(null); r.setMRT(null); scene.children = all; for (const [m, v, f] of was) { m.visible = v; m.frustumCulled = f; } lights.forEach((l, i) => { if (l.shadow) l.shadow.autoUpdate = auto[i]; }); }
+  }
+  /** Gets meshes ready for this camera before anyone sees them: first the shaders and buffers, then the shadow pass, then one tiny draw, because some drivers only finish a shader when it is used. A generator, see jobs.js */
+  *warm(scene, camera, meshes) {
+    const seen = new Set(), gpu = [], compile = (l, shade) => { if (l.length) gpu.push(this.alone(scene, l, shade, (r) => r.compileAsync(scene, camera))); }; let lot = [];
+    for (const m of meshes) { const fresh = !seen.has(m.material); if (fresh && lot.length) { compile(lot, false); lot = []; yield; } seen.add(m.material); lot.push(m); if (fresh || lot.length > 7) { compile(lot, false); lot = []; yield; } }
+    compile(lot, false); yield; const cast = meshes.filter((m) => m.castShadow), floor = meshes.find((m) => m.receiveShadow); // the shadow pass only runs for something that receives shadows
+    if (floor && this.q.shadow) for (let i = 0; i < cast.length; i += 24) { compile([floor, ...cast.slice(i, i + 24)], true); yield; }
+    yield Promise.all(gpu); for (let i = 0; i < meshes.length; i += 32) { this.alone(scene, meshes.slice(i, i + 32), false, (r) => r.render(scene, camera)); yield; }
+  }
+  /** Resolves when the graphics card has caught up, or after a second and a half: a slow card must not keep the player waiting */
+  idle() { return Promise.race([this.r.backend.device?.queue.onSubmittedWorkDone(), new Promise((ok) => setTimeout(ok, 1500))]); }
   /** views: [{camera, before()}] */
   render(scene, views) {
     const { r, rt, W, H } = this, n = views.length; this.fx.split.value = n > 1 ? 1 : 0;

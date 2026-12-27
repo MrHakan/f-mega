@@ -16,5 +16,6 @@ export function portrait(pid, mood = 'calm') {
 }
 // the pictures end at the elbow, so the cut-out is sliced at a slant like a manga panel
 export const bust = (pid, mood = 'calm') => `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><clipPath id="b${++n}"><path d="M0 0H${W}V${H * 0.3}L${W * 0.84} ${H}H0Z"/></clipPath><image clip-path="url(#b${n})" href="${src(pid, mood)}" width="${W}" height="${H}"/></svg>`;
-/** Fetch every picture early, so a cut-in never shows an empty card */
-export const preload = () => Object.keys(PILOTS).flatMap((k) => MOODS.map((m) => { const i = new Image(); i.src = src(k, m); return i; }));
+let kept = [];
+/** Fetch every picture early and hold on to it, so a cut-in never shows an empty card */
+export const preload = () => { kept = Object.keys(PILOTS).flatMap((k) => MOODS.map((m) => { const i = new Image(); i.src = src(k, m); return i; })); };

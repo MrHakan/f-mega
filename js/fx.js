@@ -51,13 +51,19 @@ export function makeWeather(kind, q) {
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 9; mesh.amount = (k) => { amt.value = k; }; mesh.track = (c, v) => { cam.value.copy(c); cv.value.copy(v); }; return mesh;
 }
 
+const skins = new Map();
+/** Trails of one colour share a material, and with it the shader */
+function trailSkin(color, dark) {
+  const k = dark ? 'dark' : color; if (skins.has(k)) return skins.get(k);
+  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }), c = new THREE.Color(color); m.colorNode = vec3(c.r, c.g, c.b).mul(1.8).add(0.25); m.opacityNode = attribute('al', 'float'); if (dark) { m.blending = THREE.NormalBlending; m.colorNode = vec3(0.02, 0.02, 0.025); Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); }
+  skins.set(k, m); return m;
+}
 /** Kanat ucu izi: kayarken ve rüzgâr basarken parlayan şerit */
 export class Trail {
   constructor(color, n = 34, { width = 0.075, dark = false } = {}) {
     this.n = n; this.w = width; this.dark = dark; this.pts = []; this.pos = new Float32Array(n * 6); this.al = new Float32Array(n * 2); const I = []; for (let i = 0; i < n - 1; i++) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('al', new THREE.BufferAttribute(this.al, 1).setUsage(THREE.DynamicDrawUsage)); g.setIndex(I);
-    const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }), c = new THREE.Color(color); m.colorNode = vec3(c.r, c.g, c.b).mul(1.8).add(0.25); m.opacityNode = attribute('al', 'float'); if (dark) { m.blending = THREE.NormalBlending; m.colorNode = vec3(0.02, 0.02, 0.025); Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); }
-    this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6; this.up = new THREE.Vector3();
+    this.mesh = new THREE.Mesh(g, trailSkin(color, dark)); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6; this.up = new THREE.Vector3();
   }
   reset() { this.pts.length = 0; }
   push(p, up, a) {

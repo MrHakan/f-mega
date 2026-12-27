@@ -136,20 +136,31 @@ function tyre(r, w) { // fat slick with a rounded shoulder
 }
 export const JET = { marti: '#8fc4ff', vatoz: '#8dffc0', kilic: '#ffd75a', yengec: '#ff8d8a' };
 
+/** What changes on a car while it drives. The numbers live on the meshes, so a second car of the same kind can use the same materials. */
+function rig(g, u) {
+  const fire = { th: 0, pw: 0 }; for (const m of u.fire) m.userData.fire = fire; u.shadow.userData.fade = 1; u.shadow.renderOrder = 3; u.shadow.matrixAutoUpdate = false;
+  g.userData = { ...u, set(th, pw) { fire.th = th; fire.pw = pw; for (const f of u.flames) f.scale.set(0.75 + pw * 0.9, 0.75 + pw * 0.9, 0.2 + th * 0.75 + pw * 4.2); } }; return g;
+}
+/** The same car once more: shapes and materials are shared, so it needs no new shaders */
+export function twin(g) {
+  const u = g.userData, bare = [g, ...u.fire, u.shadow].map((o) => [o, o.userData]); for (const [o] of bare) o.userData = { ink: o.userData.ink }; const c = g.clone(), shadow = u.shadow.clone(); for (const [o, was] of bare) o.userData = was;
+  const a = [], b = []; g.traverse((o) => a.push(o)); c.traverse((o) => b.push(o)); const at = (o) => b[a.indexOf(o)];
+  return rig(c, { ...u, shadow, body: at(u.body), blades: at(u.blades), flames: u.flames.map(at), fire: u.fire.map(at), wheels: u.wheels.map((w) => ({ ...w, piv: at(w.piv), spin: at(w.spin) })) });
+}
 export function buildCraft(id) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const thrust = uniform(0), power = uniform(0), jc = H(JET[id]);
+  const own = (n) => uniform(0).onObjectUpdate(({ object }) => object.userData.fire?.[n] ?? 0), thrust = own('th'), power = own('pw'), jc = H(JET[id]);
   const P = {
     dark: new THREE.MeshStandardNodeMaterial({ color: '#17151c', roughness: 0.5, metalness: 0.4, side: THREE.DoubleSide }), steel: new THREE.MeshStandardNodeMaterial({ color: '#8f939c', roughness: 0.4, metalness: 0.45, side: THREE.DoubleSide }),
-    tips: [], flames: [], wheelsets: [],
+    tips: [], flames: [], fire: [], wheelsets: [],
+    core: new THREE.MeshBasicNodeMaterial({ fog: false }),
     jet(x, y, z, r) { // glowing nozzle and a flat, ragged comic flame
-      const core = new THREE.MeshBasicNodeMaterial({ fog: false }), q = uv().sub(0.5).length().mul(2); core.colorNode = mix(vec3(2.6, 1.7, 0.45), vec3(1.5, 0.42, 0.08), smoothstep(0.35, 0.85, q)).mul(thrust.mul(0.7).add(power.mul(1.2)).add(0.45));
-      const d = new THREE.Mesh(new THREE.CircleGeometry(r, 20), core); d.position.set(x, y, z); body.add(d);
+      const d = new THREE.Mesh(new THREE.CircleGeometry(r, 20), P.core); d.position.set(x, y, z); body.add(d);
       const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, fog: false, alphaTest: 0.5 }), v = uv().y, a = uv().x, t = U.time;
       const len = mx_noise_float(vec2(a.sub(0.5).abs().mul(17).add(x * 9), t.mul(13))).mul(0.55).add(mx_noise_float(vec2(a.sub(0.5).abs().mul(41), t.mul(21).add(5))).mul(0.3)).add(0.62).clamp(0.12, 1);
       m.colorNode = mix(vec3(2.4, 1.75, 0.16), vec3(1.7, 0.42, 0.05), step(len.mul(0.72), v)); m.opacityNode = step(v, len).mul(step(0.03, thrust.add(power)));
       const geo = new THREE.CylinderGeometry(1, 1, 1, 30, 10, true).rotateX(Math.PI / 2).translate(0, 0, 0.5), pos = geo.attributes.position, t2 = geo.attributes.uv; for (let i = 0; i < pos.count; i++) { const k = pos.getZ(i), rr = r * (0.86 + 1.25 * Math.pow(k, 0.7)) * (1 - 0.35 * k * k), l = Math.hypot(pos.getX(i), pos.getY(i)) || 1; t2.setY(i, k); pos.setX(i, pos.getX(i) / l * rr); pos.setY(i, pos.getY(i) / l * rr); }
-      const c = new THREE.Mesh(geo, m); c.position.set(x, y, z + 0.06); c.frustumCulled = false; c.userData.ink = 0.4; body.add(c); P.flames.push(c);
+      const c = new THREE.Mesh(geo, m); c.position.set(x, y, z + 0.06); c.frustumCulled = false; c.userData.ink = 0.4; body.add(c); P.flames.push(c); P.fire.push(d, c);
     },
     pair(sec, mat, fin = false) { part(foil(sec, fin), mat); part(foil(mirror(sec), fin), mat); },
     driver(x, y, z, a, b, suit) {
@@ -173,6 +184,7 @@ export function buildCraft(id) {
       P.rear = [o.rx, o.rz];
     },
   };
+  P.core.colorNode = mix(vec3(2.6, 1.7, 0.45), vec3(1.5, 0.42, 0.08), smoothstep(0.35, 0.85, uv().sub(0.5).length().mul(2))).mul(thrust.mul(0.7).add(power.mul(1.2)).add(0.45));
   function part(geo, mat) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; body.add(m); return m; }
   BUILD[id](part, P);
   // whirl: six spikes that shoot out of the wheels' plane, and the blur they leave
@@ -181,11 +193,7 @@ export function buildCraft(id) {
   const bm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }), br = uv().sub(0.5).length().mul(2); bm.colorNode = mix(jc, vec3(1, 1, 1), 0.3).mul(1.5); bm.opacityNode = smoothstep(0.42, 0.95, br).mul(smoothstep(1, 0.96, br)).mul(0.6);
   blades.add(new THREE.Mesh(new THREE.CircleGeometry(4, 40).rotateX(-Math.PI / 2), bm)); blades.position.y = -0.12; blades.visible = false; g.add(blades);
   const q = uv().sub(0.5).length().mul(2);
-  const sh = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, color: '#000', polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), sf = uniform(1); sh.opacityNode = smoothstep(1, 0.25, q).mul(0.55).mul(sf);
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(5, 8).rotateX(-Math.PI / 2), sh); shadow.renderOrder = 3; shadow.matrixAutoUpdate = false;
-  g.userData = {
-    body, blades, tips: P.tips, wheels: P.wheelsets, rear: P.rear, shadow, shadowFade: sf,
-    set(th, pw) { thrust.value = th; power.value = pw; for (const f of P.flames) f.scale.set(0.75 + pw * 0.9, 0.75 + pw * 0.9, 0.2 + th * 0.75 + pw * 4.2); },
-  };
-  return g;
+  const sh = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, color: '#000', polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), sf = uniform(1).onObjectUpdate(({ object }) => object.userData.fade ?? 1); sh.opacityNode = smoothstep(1, 0.25, q).mul(0.55).mul(sf);
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(5, 8).rotateX(-Math.PI / 2), sh);
+  return rig(g, { body, blades, tips: P.tips, wheels: P.wheelsets, rear: P.rear, flames: P.flames, fire: P.fire, shadow });
 }

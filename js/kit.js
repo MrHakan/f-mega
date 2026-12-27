@@ -1,6 +1,6 @@
 // Building kit for scenery: boxes, tubes, beams and lattice masts merged into one painted geometry, and helpers to draw many copies.
 import * as THREE from 'three/webgpu';
-import { Fn, vec3, mix, sin, dot, normalize, step, attribute, positionWorld, normalWorld, mx_noise_float } from 'three/tsl';
+import { Fn, vec3, mat4, mix, sin, dot, normalize, step, attribute, positionLocal, normalLocal, positionWorld, normalWorld, transformNormal, mx_noise_float } from 'three/tsl';
 import { U } from './sky.js';
 
 const V = (a) => new THREE.Vector3(...a), UP = new THREE.Vector3(0, 1, 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), ONE = new THREE.Vector3(1, 1, 1), cc = new THREE.Color();
@@ -29,10 +29,21 @@ export class Kit {
 export function paint(o = {}) { const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.8, ...o }), c = attribute('color', 'vec3'); m.colorNode = c.mul(mx_noise_float(positionWorld.mul(0.3)).mul(0.3).add(1)); m.emissiveNode = c.mul(attribute('lit', 'float')); return m; }
 /** Glowing crystal; the colour drifts from place to place */
 export function crystal() { const m = new THREE.MeshBasicNodeMaterial({ fog: true }); m.colorNode = Fn(() => { const k = mx_noise_float(positionWorld.xz.mul(0.013)), lit = dot(normalWorld, normalize(vec3(0.4, 0.75, 0.3))).mul(0.45).add(0.6), c = mix(mix(vec3(0.15, 1.3, 1.15), vec3(1.5, 0.28, 1.05), step(-0.08, k)), vec3(1.7, 0.95, 0.18), step(0.24, k)); return c.mul(lit).mul(sin(U.time.mul(0.9).add(k.mul(20))).mul(0.12).add(0.95)); })(); return m; }
-/** Copies in groups of neighbours: groups out of view are skipped, and WebGL2 only fits 256 matrices in a uniform block */
-export function many(geo, mat, list, { ink = 0.7, size = 96 } = {}) {
-  const g = new THREE.Group(); for (let i = 0; i < list.length; i += size) { const l = list.slice(i, i + size), im = new THREE.InstancedMesh(geo, mat, l.length); l.forEach((m, j) => im.setMatrixAt(j, m)); im.computeBoundingSphere(); im.userData = { cull: true, ink }; g.add(im); } return g;
+const ROWS = ['instA', 'instB', 'instC', 'instD'], INST = mat4(...ROWS.map((n) => attribute(n, 'vec4')));
+/** Lets a material draw copies() as well as plain meshes */
+function placed(mat) {
+  if (mat.userData.placed) return mat; mat.userData.placed = true; const own = mat.positionNode;
+  mat.positionNode = Fn((b) => { if (own) positionLocal.assign(own); if (b.geometry.attributes.instA) { positionLocal.assign(INST.mul(positionLocal).xyz); if (b.geometry.attributes.normal) normalLocal.assign(transformNormal(normalLocal, INST)); } return positionLocal; })(); return mat;
 }
+/** Many copies of one shape in a single draw. three.js writes a new shader for every InstancedMesh; here the matrices are vertex data, so all copies in one material share one shader. */
+export function copies(geo, mat, list, { ink, cull = true } = {}) {
+  const g = new THREE.InstancedBufferGeometry(), a = new Float32Array(list.length * 16), buf = new THREE.InstancedInterleavedBuffer(a, 16, 1), ball = new THREE.Sphere(), one = new THREE.Sphere(); if (!geo.boundingSphere) geo.computeBoundingSphere();
+  g.index = geo.index; Object.assign(g.attributes, geo.attributes); ROWS.forEach((n, i) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(buf, 4, i * 4))); g.instanceCount = list.length; g.boundingSphere = geo.boundingSphere;
+  ball.makeEmpty(); list.forEach((m, i) => { m.toArray(a, i * 16); ball.union(one.copy(geo.boundingSphere).applyMatrix4(m)); });
+  const o = new THREE.Mesh(g, placed(mat)); o.boundingSphere = ball; o.frustumCulled = cull; if (ink !== undefined) o.userData.ink = ink; return o;
+}
+/** Copies in groups of neighbours: groups out of view are skipped */
+export function many(geo, mat, list, { ink = 0.7, size = 96 } = {}) { const g = new THREE.Group(); for (let i = 0; i < list.length; i += size) g.add(copies(geo, mat, list.slice(i, i + size), { ink })); return g; }
 /** Hanging cables. spans: [from, to, sag] */
 export function wires(spans, col, w = 0.09) {
   const P = [], I = []; for (const [a, b, sag] of spans) { const l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, sx = -(b[2] - a[2]) / l * w, sz = (b[0] - a[0]) / l * w; for (let k = 0; k <= 10; k++) { const t = k / 10, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), z = a[2] + (b[2] - a[2]) * t, o = P.length / 3; P.push(x, y - w, z, x, y + w, z, x - sx, y, z - sz, x + sx, y, z + sz); if (k) for (const e of [0, 2]) I.push(o + e - 4, o + e - 3, o + e, o + e - 3, o + e + 1, o + e); } }

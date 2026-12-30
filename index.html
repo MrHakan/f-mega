@@ -5,6 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>F-MEGA</title>
 <meta name="description" content="One-on-one race car duels on roads through canyons, storms and a dead city. Play in the browser, solo or two players on one keyboard.">
+<script>
+// Published pages carry their version. If the browser opened a kept copy of an older one, reload once, and only before a race has begun.
+(() => {
+  const v = document.documentElement.dataset.v; if (!v) return;
+  fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((t) => {
+    const n = t.trim(), s = document.body?.dataset.state; if (!/^[0-9a-f]{12}$/.test(n) || n === v || (s && s !== 'load' && s !== 'title')) return;
+    if (sessionStorage.getItem('fmini.reloaded') === n) return; sessionStorage.setItem('fmini.reloaded', n); location.reload();
+  }).catch(() => {});
+})();
+</script>
 <meta name="theme-color" content="#0f2547">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/sofia-sans-extra-condensed-latin-900-italic.woff2" as="font" type="font/woff2" crossorigin>

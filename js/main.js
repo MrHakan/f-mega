@@ -12,7 +12,7 @@ import { buildCraft, twin, JET } from './crafts.js';
 import { Particles, Trail, Storm, Rings, makeWeather } from './fx.js';
 import { audio, intro } from './intro.js';
 import { Input } from './input.js';
-import { PILOTS, portrait, bust, preload } from './pilots.js';
+import { portrait, bust, preload } from './pilots.js';
 import { inkify } from './ink.js';
 import { Jobs } from './jobs.js';
 
@@ -108,12 +108,12 @@ function tension(dt) {
 }
 
 /* ---------- pilotlar ---------- */
-let cards = [], chatRest = 0;
+let cards = [], chatRest = 0; const told = {}; // told: her pilotun her anda son söylediği söz, sırayla değişir
 /** Pilot kartını gösterir. key: i18n lines anahtarı; prio yüksek olan alçağı keser. */
 function talk(i, look, key, sec = 1.9, prio = 0) {
-  const r = race?.racers[i], el = cards[i]; if (!opt.chat || state !== 'race' || !r || !el || (el.until > real && el.prio > prio)) return; const id = r.craft.id, set = T(`lines.${id}.${key}`), line = set[Math.floor(Math.random() * set.length)];
+  const r = race?.racers[i], el = cards[i]; if (!opt.chat || state !== 'race' || !r || !el || (el.until > real && el.prio > prio)) return; const id = r.craft.id, set = T(`lines.${id}.${key}`), k = set.length > 1 ? (told[id + key] = 1 - (told[id + key] ?? Math.round(Math.random()))) : 0, line = set[k];
   el.until = real + sec; el.prio = prio; if (el.look !== id + look) { el.look = id + look; el.querySelector('.pic').innerHTML = portrait(id, look); } el.querySelector('p').innerHTML = `<b>${T('pilots.' + id)[0].split(/[ ・]/)[0]}</b>${line}`; el.classList.add('on'); el.classList.toggle('push', look === 'push' && !opt.calm);
-  audio.babble(PILOTS[id].voice, line, el.classList.contains('right') ? 0.45 : -0.45);
+  audio.voice(id, key, k, el.classList.contains('right') ? 0.45 : -0.45, prio);
 }
 function build(id, holo) {
   const k = holo ? id + '*' : id, all = fleet.get(k) || fleet.set(k, []).get(k), first = fleet.get(id)?.[0], g = first ? twin(first.g) : buildCraft(id); g.matrixAutoUpdate = false;
@@ -208,7 +208,7 @@ function direct(i, r, dt) {
   if (!i) body.classList.toggle('cine', !!p && p.name !== 'lock' && p.name !== 'introC' && humans() === 1);
 }
 function overtake() { // yakın geçişte kısa ağır çekim
-  if (race.racers.length < 2 || humans() > 1 || race.t < 2.5) return; const [a, b] = race.racers, d = a.dist - b.dist, now = d > 0; if (ahead !== null && now !== ahead && Math.abs(d) < 12 && !race.clash && !a.out && !b.out && a.finish === null) { audio.sfxPlay('pass'); rigs[0].punch = Math.max(rigs[0].punch || 0, 7); if (chatRest <= 0) { chatRest = 7; talk(now ? 0 : 1, 'win', 'pass', 1.7, 1); } if (passRest <= 0) { passRest = 10; slowmo(0.5, 0.38); } } ahead = now;
+  if (race.racers.length < 2 || humans() > 1 || race.t < 2.5) return; const [a, b] = race.racers, d = a.dist - b.dist, now = d > 0; if (ahead !== null && now !== ahead && Math.abs(d) < 12 && !race.clash && !a.out && !b.out && a.finish === null) { audio.sfxPlay('pass'); rigs[0].punch = Math.max(rigs[0].punch || 0, 7); if (chatRest <= 0) { chatRest = 7; talk(now ? 0 : 1, 'win', 'pass', 1.7, 1); talk(now ? 1 : 0, 'lose', 'shock', 2.6, 1); } if (passRest <= 0) { passRest = 10; slowmo(0.5, 0.38); } } ahead = now;
 }
 
 function garage(dt) {
@@ -272,7 +272,7 @@ function events(r, i, human) {
     case 'shove': P('shove'); kick(0.45); burst(r, 7, e.side * 1.7, 0.5, 20, 0.45, 0.045, HOT, 2); break;
     case 'grind': burst(r, 5, e.side * 1.7, 0.35, 17, 0.55, 0.04, HOT, 1.8); burst(r, 1, e.side * 1.7, 0.2, 6, 0.6, 0.7, [0.6, 0.62, 0.66], 1); break;
     case 'clashEnd': if (e.won !== null) say2(e.won ? 'win' : 'lose', e.won ? 'win' : 'lose', 2, 4); if (human) say(i, T(e.won === null ? 'even' : e.won ? 'broke' : 'shoved'), e.won === false ? 'bad' : 'warn'); P(e.won === null ? 'bump' : 'smash', 20); kick(1.3); if (human) { impact(i, e.won !== null, 0.95); if (e.won !== null) wham(i, 'smash', e.won ? '' : '#ff5a3c'); g.punch = e.won ? 10 : 4; g.reset = false; slowmo(0.34, 0.42); } ring(r, 0.8, e.won ? 7 : 4, 0.5, e.won ? '#ffd76a' : '#ff7a4a'); burst(r, 60, e.side * 1.7, 0.6, 26, 0.9, 0.055, HOT, 2.8); break;
-    case 'zap': say2('lose', 'lose', 1.8, 2); if (human) { impact(i, 1, 0.8); wham(i, 'zap', '#7ff3ff'); } P('wreck'); kick(1.4); if (human) say(i, T('zap'), 'bad'); burst(r, 60, 0, 0.8, 30, 0.8, 0.05, [1.4, 2.6, 5], 3); break;
+    case 'zap': say2('lose', 'shock', 1.8, 2); if (human) { impact(i, 1, 0.8); wham(i, 'zap', '#7ff3ff'); } P('wreck'); kick(1.4); if (human) say(i, T('zap'), 'bad'); burst(r, 60, 0, 0.8, 30, 0.8, 0.05, [1.4, 2.6, 5], 3); break;
     case 'whirl': P('whirl'); if (!human && Math.abs(race.gap(r, race.racers[0])) < 30) audio.sfxPlay('whirl'); kick(0.5); ring(r, 0.4, 4.5, 0.4, '#ffffff'); break;
     case 'slash': say2('win', 'win', 1.8, 3); P('slash'); if (human) { impact(i, 1, 0.9); wham(i, 'slash'); slowmo(0.3, 0.45); g.punch = 7; } kick(0.9); burst(r, 60, e.side * 2.4, 0.5, 28, 0.8, 0.055, HOT, 2.8); break;
     case 'slashed': say2('lose', 'lose', 1.8, 3); P('slash'); if (human) { impact(i, 1, 0.8); wham(i, 'slash', '#ff5a3c'); } kick(1.3); break;
@@ -343,7 +343,7 @@ function demo() {
 }
 function title() { const look = ['win', 'calm', 'push']; $('cast').innerHTML = ['vatoz', 'yengec', 'kilic', 'marti'].map((k, i) => bust(k, i === 3 ? 'win' : look[Math.floor(Math.random() * 3)])).join(''); resetDirector(); paused = false; audio.enginesOff(); audio.play('menu'); demo(); go('title'); }
 function setup() {
-  resetDirector(); paused = false; audio.enginesOff(); audio.play('menu'); go('setup'); renderSetup(); race = null; ghost = null; visit(pick.track);
+  resetDirector(); paused = false; audio.enginesOff(); audio.play('menu'); go('setup'); renderSetup(); if (opt.chat) audio.cast(CRAFTS.map((c) => c.id)); race = null; ghost = null; visit(pick.track);
 }
 /** Garage on this track. If it is still being built, the old one stays until it is done */
 function visit(id) {
@@ -360,7 +360,7 @@ async function startRace() {
   try {
     const two = pick.mode === 'two', solo = pick.mode === 'time', C = (id) => CRAFTS.find((c) => c.id === id), lv = LEVELS.find((l) => l.id === pick.level), g = solo ? store.get('ghost.' + pick.track, null) : null, st = want(pick.track);
     let rival = pick.craft[1]; if (!two && rival === pick.craft[0]) rival = CRAFTS[(CRAFTS.findIndex((c) => c.id === rival) + 1) % 4].id;
-    store.set('pick2', pick); audio.start(); await hold(st.job); if (two) await hold(second(st));
+    store.set('pick2', pick); audio.start(); if (opt.chat) audio.cast(CRAFTS.map((c) => c.id)); await hold(st.job); if (two) await hold(second(st));
     if (two && rival === pick.craft[0] && fleet.get(rival).length < 2) build(rival, false); if (g && !fleet.has(g.craft + '*')) build(g.craft, true);
     for (let i = 0; i < humans(); i++) await hold(jobs.add(ready(st, i))); // only finds work if one of those cars is new
     enter(st); for (const i of [0, 1, 2]) setCraft(i, null); setCraft(0, pick.craft[0]); if (!solo) setCraft(1, rival); if (g) setCraft(2, g.craft, true); lineUp(C, lv, rival, g);
@@ -402,7 +402,7 @@ function finish() {
   if (tape && newTot) store.set('ghost.' + id, { craft: me.craft.id, tape }); rec[id] = { lap: newLap ? bestLap : b.lap, total: newTot ? bestTot : b.total }; store.set('best', rec);
   const won = order[0] === me; $('resTitle').textContent = two ? T('wins', order[0].name) : T(tape ? (newTot ? 'record' : 'done') : won ? 'win' : 'lose');
   if (order[1]) { const d = order[1].finish !== null ? order[1].finish - order[0].finish : (order[0].dist - order[1].dist) / 100; sub = T('margin', trackName, d.toFixed(2)) + ' '; } else sub = trackName + (lang() === 'ja' ? '。' : '. '); $('resSub').textContent = sub + T('best', fmt(rec[id].total), fmt(rec[id].lap));
-  { const star = two ? order[0] : me, good = two || (tape ? newTot : won), id2 = star.craft.id, set = T(`lines.${id2}.${good ? 'first' : 'last'}`); $('hero').innerHTML = bust(id2, good ? 'win' : tape ? 'calm' : 'lose'); $('podium').innerHTML = `${portrait(id2, good ? 'win' : tape ? 'calm' : 'lose')}<p><b>${T('pilots.' + id2)[0]}</b>${set[0]}</p>`; if (opt.chat) setTimeout(() => audio.babble(PILOTS[id2].voice, set[0]), 700); }
+  { const star = two ? order[0] : me, good = two || (tape ? newTot : won), id2 = star.craft.id, set = T(`lines.${id2}.${good ? 'first' : 'last'}`); $('hero').innerHTML = bust(id2, good ? 'win' : tape ? 'calm' : 'lose'); $('podium').innerHTML = `${portrait(id2, good ? 'win' : tape ? 'calm' : 'lose')}<p><b>${T('pilots.' + id2)[0]}</b>${set[0]}</p>`; }
   $('resHead').innerHTML = '<th></th>' + order.map((r) => `<th>${r.name}</th>`).join('');
   $('resBody').innerHTML = Array.from({ length: race.laps }, (_, l) => `<tr><td>${T('lapN', l + 1)}</td>${order.map((r) => `<td class="${r.lapTimes[l] === bestLap ? 'best' : ''}">${fmt(r.lapTimes[l])}</td>`).join('')}</tr>`).join('') + `<tr><td>${T('total')}</td>${order.map((r) => `<td>${fmt(r.finish)}</td>`).join('')}</tr>`;
   resetDirector(); audio.sfxPlay(won || two || tape ? 'win' : 'lose'); audio.enginesOff(); shot = { i: 3, t: 0 }; go('result');
@@ -421,7 +421,7 @@ function renderSetup() {
   const info = () => { const [, lv, blurb] = T('tracks.' + pick.track), b = store.get('best', {})[pick.track]; $('trackInfo').innerHTML = `<b>${lv}</b> ${blurb} ${b ? T('yourBest', fmt(b.total)) : ''}`; }; info();
   $('lvBox').hidden = pick.mode !== 'duel'; seg($('level'), LEVELS.map((l) => [l.id, T('levels.' + l.id)]), pick.level, (v) => (pick.level = v));
   const el = document.querySelector('.crafts'); el.innerHTML = (two ? [0, 1] : [0]).map((i) => { const c = CRAFTS.find((q) => q.id === pick.craft[i]); return `<div class="craft" data-i="${i}">${two ? `<div class="who">${T('p' + (i + 1))}</div>` : ''}<div class="star">${bust(c.id, cheer === i ? 'win' : 'calm')}<div class="tag"><div class="name">${T('crafts.' + c.id)[0]}</div><p><b>${T('pilots.' + c.id)[0]}</b> ${T('pilots.' + c.id)[1]}</p></div></div><div class="bars">${T('stats').map((n, k) => `<span>${n}</span><i style="--v:${c.bars[k] * 10}%"></i>`).join('')}</div><div class="pick"><button data-d="-1" aria-label="${T('prev')}">◀</button><span>${T('crafts.' + c.id)[1]}</span><button data-d="1" aria-label="${T('nextC')}">▶</button></div></div>`; }).join('');
-  el.onclick = (e) => { const b = e.target.closest('[data-d]'); if (!b) return; const i = +b.closest('.craft').dataset.i, k = CRAFTS.findIndex((c) => c.id === pick.craft[i]), d = +b.dataset.d; pick.craft[i] = CRAFTS[(k + d + 4) % 4].id; audio.sfxPlay('move'); cheer = i; renderSetup(); garageCrafts(); clearTimeout(cheerT); cheerT = setTimeout(() => { const s = document.querySelector(`.craft[data-i="${i}"] .star svg`); cheer = -1; if (s) s.outerHTML = bust(pick.craft[i]); }, 1300); if (opt.chat) audio.babble(PILOTS[pick.craft[i]].voice, T(`lines.${pick.craft[i]}.start`)[0]); el.querySelector(`[data-i="${i}"] [data-d="${d}"]`).focus(); };
+  el.onclick = (e) => { const b = e.target.closest('[data-d]'); if (!b) return; const i = +b.closest('.craft').dataset.i, k = CRAFTS.findIndex((c) => c.id === pick.craft[i]), d = +b.dataset.d; pick.craft[i] = CRAFTS[(k + d + 4) % 4].id; audio.sfxPlay('move'); cheer = i; renderSetup(); garageCrafts(); clearTimeout(cheerT); cheerT = setTimeout(() => { const s = document.querySelector(`.craft[data-i="${i}"] .star svg`); cheer = -1; if (s) s.outerHTML = bust(pick.craft[i]); }, 1300); if (opt.chat) audio.voice(pick.craft[i], 'start', 0); el.querySelector(`[data-i="${i}"] [data-d="${d}"]`).focus(); };
 }
 function focusMove(dx, dy) { // ok tuşları ve oyun koluyla menü gezinme
   const top = ['opts', 'help', 'pause', 'result', 'setup', 'title'].map($).find((s) => !s.hidden); if (!top) return; const els = [...top.querySelectorAll('button,input')].filter((e) => e.offsetParent), a = document.activeElement; if (!els.includes(a)) return els[0]?.focus(); if (a.type === 'range' && dx) return;

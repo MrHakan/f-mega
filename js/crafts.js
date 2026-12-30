@@ -2,11 +2,10 @@
 // runs into a hoop wing, fat slicks with spikes on the hubs and two round exhausts. Bodywork is a height field over a plan outline;
 // numbers, vents and panel lines are one canvas projected from above.
 import * as THREE from 'three/webgpu';
-import { Fn, vec3, float, mix, step, abs, positionGeometry, uniform, uv, mx_noise_float, vec2, fract, texture } from 'three/tsl';
+import { Fn, vec3, float, mix, step, abs, positionGeometry, uniform, uv, mx_noise_float, vec2, fract, materialReference } from 'three/tsl';
 import { smoothstep } from './tsl-util.js';
 import { U } from './sky.js';
 
-const H = (h) => { const c = new THREE.Color(h); return vec3(c.r, c.g, c.b); };
 const cat = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
 
 /** st: [z, x, y, yarıGenişlik, yarıYükseklik, üstel?] kesitleri; süperelips */
@@ -30,8 +29,37 @@ export function foil(s, fin = false) {
 }
 const mirror = (s) => s.map(([x, ...r]) => [-x, ...r]);
 
-const paint = (fn, o = {}) => { const m = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.34, metalness: 0.08, clearcoat: 1, clearcoatRoughness: 0.08, side: THREE.DoubleSide, ...o }); m.colorNode = Fn(() => fn(positionGeometry))(); return m; };
 const band = (v, a, b) => step(a, v).mul(step(v, b));
+
+// One set of shaders for all cars. three.js writes a shader for every new graph of nodes, so the graphs are made once, here, and what differs
+// from car to car (colours, livery) is read from the material: tint('base') is material.userData.base.
+const tint = (n) => materialReference('userData.' + n, 'color'), own = (fn) => uniform(0).onObjectUpdate(({ object }) => fn(object.userData) ?? 0), thrust = own((u) => u.fire?.th), power = own((u) => u.fire?.pw);
+const LOOK = {
+  // bodywork: the livery (material.map) over the base colour; solid 1 adds the cockpit and the works under the shoulders, 0 is a plain wing
+  skin: Fn(() => {
+    const p = positionGeometry, q = materialReference('map', 'texture'), base = tint('base'), low = base.mul(0.62), plain = mix(base, q.rgb, q.a);
+    const pit = smoothstep(1, 0.86, vec2(p.x.div(0.31), p.z.add(0.22).div(0.6)).length()), c = mix(plain, vec3(0.012, 0.01, 0.016), pit);
+    const flank = step(p.y, float(-0.1)).mul(step(0.3, abs(p.x))).mul(band(p.z, -1.15, 1.7)), slat = step(0.4, fract(p.z.mul(5.5)));
+    const works = mix(c, mix(vec3(0.03, 0.03, 0.036), vec3(0.32, 0.33, 0.36), slat.mul(step(-0.33, p.y))), flank); return mix(plain, mix(works, low, step(p.y, -0.3).mul(flank.oneMinus())), materialReference('userData.solid', 'float'));
+  })(),
+  helmet: Fn(() => { const p = positionGeometry, A = tint('a'), B = tint('b'); let c = mix(A, B, step(abs(p.x), 0.045)); c = mix(c, B, band(p.y, -0.1, -0.07)); return mix(c, vec3(0.01, 0.015, 0.03), band(p.y, -0.06, 0.07).mul(step(p.z, -0.03))); })(),
+  rubber: Fn(() => { const v = uv().y, groove = step(0.72, fract(v.mul(26))).mul(band(v, 0.33, 0.67)), scuff = step(0.6, mx_noise_float(vec2(uv().x.mul(60), v.mul(9)))).mul(band(v, 0.42, 0.58)); return vec3(0.026, 0.024, 0.032).mul(groove.mul(-0.55).add(1)).add(vec3(0.05).mul(scuff)); })(),
+  rim: Fn(() => { const rc = tint('rim'), q = uv().sub(0.5).mul(2), r = q.length(), a = q.y.atan(q.x).div(6.28318).add(0.5), spoke = step(fract(a.mul(6).add(r.mul(0.3))), 0.55); return mix(mix(vec3(0.02, 0.02, 0.026), rc.mul(0.9), spoke), rc, step(0.84, r).add(step(r, 0.42))); })(),
+  blade: tint('jet').mul(0.35), blur: mix(tint('jet'), vec3(1, 1, 1), 0.3).mul(1.5),
+};
+const varnish = (colorNode, o) => { const { userData, ...rest } = o, m = new THREE.MeshPhysicalNodeMaterial({ metalness: 0.08, side: THREE.DoubleSide, ...rest }); Object.assign(m.userData, userData); m.colorNode = colorNode; return m; };
+/** Materials that are the same on every car */
+const same = (() => {
+  const std = (o, n = {}) => Object.assign(new THREE.MeshStandardNodeMaterial(o), n), basic = (o, n = {}) => Object.assign(new THREE.MeshBasicNodeMaterial(o), n), two = THREE.DoubleSide;
+  const v = uv().y, a = uv().x.sub(0.5).abs(), t = U.time, seed = own((u) => u.seed), len = mx_noise_float(vec2(a.mul(17).add(seed), t.mul(13))).mul(0.55).add(mx_noise_float(vec2(a.mul(41), t.mul(21).add(5))).mul(0.3)).add(0.62).clamp(0.12, 1), q = uv().sub(0.5).length().mul(2);
+  return {
+    dark: std({ color: '#17151c', roughness: 0.5, metalness: 0.4, side: two }), steel: std({ color: '#8f939c', roughness: 0.4, metalness: 0.45, side: two }), white: std({ color: '#d9dde0', roughness: 0.35 }), rubber: std({ roughness: 0.78, side: two }, { colorNode: LOOK.rubber }),
+    core: basic({ fog: false }, { colorNode: mix(vec3(2.6, 1.7, 0.45), vec3(1.5, 0.42, 0.08), smoothstep(0.35, 0.85, q)).mul(thrust.mul(0.7).add(power.mul(1.2)).add(0.45)) }),
+    flame: basic({ side: two, fog: false, alphaTest: 0.5 }, { colorNode: mix(vec3(2.4, 1.75, 0.16), vec3(1.7, 0.42, 0.05), step(len.mul(0.72), v)), opacityNode: step(v, len).mul(step(0.03, thrust.add(power))) }),
+    shadow: basic({ transparent: true, depthWrite: false, color: '#000', polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }, { opacityNode: smoothstep(1, 0.25, q).mul(0.55).mul(own((u) => u.fade ?? 1)) }),
+    blur: smoothstep(0.42, 0.95, q).mul(smoothstep(1, 0.96, q)).mul(0.6),
+  };
+})();
 
 /** Smooth curve through [[z, value], ...] */
 const key = (k) => (z) => {
@@ -84,15 +112,8 @@ function livery(o) {
 
 /** The shared recipe. Coordinates: -z is forward, the road is at y = -0.6. */
 function chassis(add, P, o) {
-  const base = H(o.col), low = base.mul(0.62), tx = livery({ ...o, pit: [-0.22, 0.6, 0.31] }), nose = o.nose ?? -3.95, W = o.wide ?? 1, sh = o.shoulder ?? 0.16;
-  const skin = (side) => paint((p) => {
-    const q = texture(tx, vec2(p.x.div(LX * 2).add(0.5), float(1).sub(p.z.sub(L0).div(L1 - L0)))); let c = mix(base, q.rgb, q.a);
-    if (!side) return c;
-    const pit = smoothstep(1, 0.86, vec2(p.x.div(0.31), p.z.add(0.22).div(0.6)).length()); c = mix(c, vec3(0.012, 0.01, 0.016), pit);
-    const flank = step(p.y, float(-0.1)).mul(step(0.3, abs(p.x))).mul(band(p.z, -1.15, 1.7)), slat = step(0.4, fract(p.z.mul(5.5))); // the works show under the shoulders
-    c = mix(c, mix(vec3(0.03, 0.03, 0.036), vec3(0.32, 0.33, 0.36), slat.mul(step(-0.33, p.y))), flank); return mix(c, low, step(p.y, -0.3).mul(flank.oneMinus()));
-  }, { roughness: 0.38, clearcoat: 0.55, clearcoatRoughness: 0.2 });
-  const body = skin(true), wing = skin(false);
+  const map = livery({ ...o, pit: [-0.22, 0.6, 0.31] }), nose = o.nose ?? -3.95, W = o.wide ?? 1, sh = o.shoulder ?? 0.16;
+  const [body, wing] = [1, 0].map((solid) => varnish(LOOK.skin, { map, roughness: 0.38, clearcoat: 0.55, clearcoatRoughness: 0.2, userData: { base: new THREE.Color(o.col), solid, seenFromAbove: true } }));
   const plan = key([[nose, 0.13], [-3.2, 0.2], [-2.4, 0.3], [-1.6, 0.44], [-1.1, 0.68 * W], [-0.5, 0.94 * W], [0.15, 1.02 * W], [0.75, 0.88 * W], [1.15, 0.66], [1.6, 0.53], [2.5, 0.53]]);
   const spine = key([[nose, -0.32], [-3.2, -0.2], [-2.3, -0.02], [-1.5, 0.14], [-0.95, 0.27], [-0.3, 0.32], [0.3, 0.5], [0.72, o.hump ?? 0.9], [1.1, (o.hump ?? 0.9) + 0.04], [1.7, 0.72], [2.3, 0.42], [2.6, 0.3]]);
   const rim = key([[nose, -0.36], [-2.6, -0.24], [-1.5, -0.12], [-0.9, 0], [0, sh], [0.7, sh], [1.2, 0.08], [1.7, 0.1], [2.5, 0.12]]), rw = key([[nose, 0.1], [-2.6, 0.2], [-1.2, 0.3], [-0.2, 0.46], [0.4, 0.42], [1, 0.26], [1.8, 0.24], [2.5, 0.3]]);
@@ -143,37 +164,30 @@ function rig(g, u) {
 }
 /** The same car once more: shapes and materials are shared, so it needs no new shaders */
 export function twin(g) {
-  const u = g.userData, bare = [g, ...u.fire, u.shadow].map((o) => [o, o.userData]); for (const [o] of bare) o.userData = { ink: o.userData.ink }; const c = g.clone(), shadow = u.shadow.clone(); for (const [o, was] of bare) o.userData = was;
+  const u = g.userData, bare = [g, ...u.fire, u.shadow].map((o) => [o, o.userData]); for (const [o] of bare) o.userData = { ink: o.userData.ink, seed: o.userData.seed }; const c = g.clone(), shadow = u.shadow.clone(); for (const [o, was] of bare) o.userData = was;
   const a = [], b = []; g.traverse((o) => a.push(o)); c.traverse((o) => b.push(o)); const at = (o) => b[a.indexOf(o)];
   return rig(c, { ...u, shadow, body: at(u.body), blades: at(u.blades), flames: u.flames.map(at), fire: u.fire.map(at), wheels: u.wheels.map((w) => ({ ...w, piv: at(w.piv), spin: at(w.spin) })) });
 }
 export function buildCraft(id) {
-  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const own = (n) => uniform(0).onObjectUpdate(({ object }) => object.userData.fire?.[n] ?? 0), thrust = own('th'), power = own('pw'), jc = H(JET[id]);
+  const g = new THREE.Group(), body = new THREE.Group(), jet = new THREE.Color(JET[id]); g.add(body);
   const P = {
-    dark: new THREE.MeshStandardNodeMaterial({ color: '#17151c', roughness: 0.5, metalness: 0.4, side: THREE.DoubleSide }), steel: new THREE.MeshStandardNodeMaterial({ color: '#8f939c', roughness: 0.4, metalness: 0.45, side: THREE.DoubleSide }),
-    tips: [], flames: [], fire: [], wheelsets: [],
-    core: new THREE.MeshBasicNodeMaterial({ fog: false }),
+    ...same, tips: [], flames: [], fire: [], wheelsets: [],
     jet(x, y, z, r) { // glowing nozzle and a flat, ragged comic flame
       const d = new THREE.Mesh(new THREE.CircleGeometry(r, 20), P.core); d.position.set(x, y, z); body.add(d);
-      const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, fog: false, alphaTest: 0.5 }), v = uv().y, a = uv().x, t = U.time;
-      const len = mx_noise_float(vec2(a.sub(0.5).abs().mul(17).add(x * 9), t.mul(13))).mul(0.55).add(mx_noise_float(vec2(a.sub(0.5).abs().mul(41), t.mul(21).add(5))).mul(0.3)).add(0.62).clamp(0.12, 1);
-      m.colorNode = mix(vec3(2.4, 1.75, 0.16), vec3(1.7, 0.42, 0.05), step(len.mul(0.72), v)); m.opacityNode = step(v, len).mul(step(0.03, thrust.add(power)));
       const geo = new THREE.CylinderGeometry(1, 1, 1, 30, 10, true).rotateX(Math.PI / 2).translate(0, 0, 0.5), pos = geo.attributes.position, t2 = geo.attributes.uv; for (let i = 0; i < pos.count; i++) { const k = pos.getZ(i), rr = r * (0.86 + 1.25 * Math.pow(k, 0.7)) * (1 - 0.35 * k * k), l = Math.hypot(pos.getX(i), pos.getY(i)) || 1; t2.setY(i, k); pos.setX(i, pos.getX(i) / l * rr); pos.setY(i, pos.getY(i) / l * rr); }
-      const c = new THREE.Mesh(geo, m); c.position.set(x, y, z + 0.06); c.frustumCulled = false; c.userData.ink = 0.4; body.add(c); P.flames.push(c); P.fire.push(d, c);
+      const c = new THREE.Mesh(geo, P.flame); c.position.set(x, y, z + 0.06); c.frustumCulled = false; Object.assign(c.userData, { ink: 0.4, seed: x * 9 }); body.add(c); P.flames.push(c); P.fire.push(d, c);
     },
     pair(sec, mat, fin = false) { part(foil(sec, fin), mat); part(foil(mirror(sec), fin), mat); },
     driver(x, y, z, a, b, suit) {
-      const A = H(a), B = H(b), hel = paint((p) => { let c = mix(A, B, step(abs(p.x), 0.045)); c = mix(c, B, band(p.y, -0.1, -0.07)); return mix(c, vec3(0.01, 0.015, 0.03), band(p.y, -0.06, 0.07).mul(step(p.z, -0.03))); }, { roughness: 0.25 }), cloth = new THREE.MeshStandardNodeMaterial({ color: suit, roughness: 0.85 });
+      const hel = varnish(LOOK.helmet, { roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.08, userData: { a: new THREE.Color(a), b: new THREE.Color(b) } }), cloth = new THREE.MeshStandardNodeMaterial({ color: suit, roughness: 0.85 });
       const put = (geo, mat, px, py, pz, rx = 0, ry = 0) => { const m = part(geo, mat); m.position.set(px, py, pz); m.rotation.set(rx, ry, 0); return m; };
       put(new THREE.SphereGeometry(0.175, 24, 16), hel, x, y, z); put(new THREE.SphereGeometry(0.2, 16, 12).scale(1.12, 0.95, 0.8), cloth, x, y - 0.27, z + 0.02);
       for (const s of [-1, 1]) { put(new THREE.CapsuleGeometry(0.062, 0.26, 4, 10), cloth, s * 0.17, y - 0.24, z - 0.2, -1.15, s * -0.28); put(new THREE.CapsuleGeometry(0.018, 0.12, 3, 6), P.steel, s * 0.42, 0.23, -0.72, 0, 0); put(new THREE.SphereGeometry(0.1, 14, 10).scale(1, 0.78, 0.7), P.white, s * 0.45, 0.35, -0.72); }
       put(new THREE.TorusGeometry(0.1, 0.018, 6, 18), P.dark, x, y - 0.18, z - 0.42, -0.5); part(loft([[-0.98, 0, 0.28, 0.13, 0.014], [-0.8, 0, 0.36, 0.2, 0.016], [-0.7, 0, 0.42, 0.22, 0.012]], { ring: 14 }), P.white);
-    }, white: new THREE.MeshStandardNodeMaterial({ color: '#d9dde0', roughness: 0.35 }),
+    },
     wheels(o) {
-      const rub = new THREE.MeshStandardNodeMaterial({ roughness: 0.78, side: THREE.DoubleSide }), rc = H(o.spike), metal = new THREE.MeshStandardNodeMaterial({ color: o.spike, roughness: 0.32, metalness: 0.35, flatShading: true }), rod = new THREE.MeshStandardNodeMaterial({ color: o.rod, roughness: 0.5 });
-      rub.colorNode = Fn(() => { const v = uv().y, groove = step(0.72, fract(v.mul(26))).mul(band(v, 0.33, 0.67)), scuff = step(0.6, mx_noise_float(vec2(uv().x.mul(60), v.mul(9)))).mul(band(v, 0.42, 0.58)); return vec3(0.026, 0.024, 0.032).mul(groove.mul(-0.55).add(1)).add(vec3(0.05).mul(scuff)); })();
-      const rim = new THREE.MeshStandardNodeMaterial({ roughness: 0.4, metalness: 0.35, side: THREE.DoubleSide }); rim.colorNode = Fn(() => { const q = uv().sub(0.5).mul(2), r = q.length(), a = q.y.atan(q.x).div(6.28318).add(0.5), spoke = step(fract(a.mul(6).add(r.mul(0.3))), 0.55); return mix(mix(vec3(0.02, 0.02, 0.026), rc.mul(0.9), spoke), rc, step(0.84, r).add(step(r, 0.42))); })();
+      const rub = P.rubber, metal = new THREE.MeshStandardNodeMaterial({ color: o.spike, roughness: 0.32, metalness: 0.35, flatShading: true }), rod = new THREE.MeshStandardNodeMaterial({ color: o.rod, roughness: 0.5 });
+      const rim = new THREE.MeshStandardNodeMaterial({ roughness: 0.4, metalness: 0.35, side: THREE.DoubleSide }); rim.colorNode = LOOK.rim; rim.userData.rim = new THREE.Color(o.spike);
       for (const [x, z, r, w, front] of [[o.fx, o.fz, o.fr, o.fw, 1], [o.rx, o.rz, o.rr, o.rw, 0]]) for (const s of [-1, 1]) {
         const piv = new THREE.Group(), spin = new THREE.Group(); piv.position.set(s * x, r - 0.6, z); piv.add(spin); const t = new THREE.Mesh(tyre(r, w), rub); t.castShadow = true; spin.add(t);
         for (const q of [-1, 1]) { const d = new THREE.Mesh(new THREE.CircleGeometry(r * 0.56, 28).rotateY(q * Math.PI / 2), rim); d.position.x = q * (w / 2 - 0.1); spin.add(d); }
@@ -184,16 +198,16 @@ export function buildCraft(id) {
       P.rear = [o.rx, o.rz];
     },
   };
-  P.core.colorNode = mix(vec3(2.6, 1.7, 0.45), vec3(1.5, 0.42, 0.08), smoothstep(0.35, 0.85, uv().sub(0.5).length().mul(2))).mul(thrust.mul(0.7).add(power.mul(1.2)).add(0.45));
-  function part(geo, mat) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; body.add(m); return m; }
+  function part(geo, mat) {
+    if (mat.userData.seenFromAbove) { const p = geo.attributes.position, t = geo.attributes.uv; for (let i = 0; i < p.count; i++) t.setXY(i, p.getX(i) / (LX * 2) + 0.5, 1 - (p.getZ(i) - L0) / (L1 - L0)); } // where the livery sits
+    const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; body.add(m); return m;
+  }
   BUILD[id](part, P);
   // whirl: six spikes that shoot out of the wheels' plane, and the blur they leave
-  const blades = new THREE.Group(), steel = new THREE.MeshStandardNodeMaterial({ color: '#dfe6ee', roughness: 0.25, metalness: 0.7, side: THREE.DoubleSide, flatShading: true }); steel.emissiveNode = jc.mul(0.35);
+  const blades = new THREE.Group(), steel = new THREE.MeshStandardNodeMaterial({ color: '#dfe6ee', roughness: 0.25, metalness: 0.7, side: THREE.DoubleSide, flatShading: true }); steel.emissiveNode = LOOK.blade; steel.userData.jet = jet;
   for (let i = 0; i < 6; i++) { const h = new THREE.Group(), c = new THREE.Mesh(new THREE.ConeGeometry(0.2, 2.5, 4).rotateZ(-Math.PI / 2).translate(2.75, 0, 0), steel); c.scale.z = 1.7; c.castShadow = true; h.rotation.y = i * Math.PI / 3 + Math.PI / 6; h.add(c); blades.add(h); }
-  const bm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }), br = uv().sub(0.5).length().mul(2); bm.colorNode = mix(jc, vec3(1, 1, 1), 0.3).mul(1.5); bm.opacityNode = smoothstep(0.42, 0.95, br).mul(smoothstep(1, 0.96, br)).mul(0.6);
+  const bm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }); bm.colorNode = LOOK.blur; bm.opacityNode = same.blur; bm.userData.jet = jet;
   blades.add(new THREE.Mesh(new THREE.CircleGeometry(4, 40).rotateX(-Math.PI / 2), bm)); blades.position.y = -0.12; blades.visible = false; g.add(blades);
-  const q = uv().sub(0.5).length().mul(2);
-  const sh = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, color: '#000', polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), sf = uniform(1).onObjectUpdate(({ object }) => object.userData.fade ?? 1); sh.opacityNode = smoothstep(1, 0.25, q).mul(0.55).mul(sf);
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(5, 8).rotateX(-Math.PI / 2), sh);
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(5, 8).rotateX(-Math.PI / 2), same.shadow);
   return rig(g, { body, blades, tips: P.tips, wheels: P.wheelsets, rear: P.rear, flames: P.flames, fire: P.fire, shadow });
 }

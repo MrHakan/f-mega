@@ -84,13 +84,22 @@ export class Engine {
     const { r } = this, all = scene.children, lights = all.filter((o) => o.isLight), was = meshes.map((m) => [m, m.visible, m.frustumCulled]), auto = lights.map((l) => l.shadow?.autoUpdate);
     try { scene.children = [...lights, ...meshes]; for (const m of meshes) { m.visible = true; m.frustumCulled = false; } for (const l of lights) if (l.shadow) l.shadow.autoUpdate = shade; r.setMRT(SCENE_MRT); r.setRenderTarget(this.speck); return fn(r); } finally { r.setRenderTarget(null); r.setMRT(null); scene.children = all; for (const [m, v, f] of was) { m.visible = v; m.frustumCulled = f; } lights.forEach((l, i) => { if (l.shadow) l.shadow.autoUpdate = auto[i]; }); }
   }
-  /** Gets meshes ready for this camera before anyone sees them: first the shaders and buffers, then the shadow pass, then one tiny draw, because some drivers only finish a shader when it is used. A generator, see jobs.js */
-  *warm(scene, camera, meshes) {
-    const seen = new Set(), gpu = [], compile = (l, shade) => { if (l.length) gpu.push(this.alone(scene, l, shade, (r) => r.compileAsync(scene, camera))); }; let lot = [];
+  /** The shaders of the last step, from the drawn scene to the screen. They need no scene, so they can be made at once, next to everything else */
+  prime() {
+    const { r, post } = this, tone = r.toneMapping, space = r.outputColorSpace; post._update(); r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.ColorManagement.workingColorSpace;
+    try { return r.compileAsync(post._quadMesh, post._quadMesh.camera); } finally { r.toneMapping = tone; r.outputColorSpace = space; }
+  }
+  /** Gets meshes ready for this camera before anyone sees them. First the shaders and buffers, then the shadow pass: the graphics card works on those while we go on, and `gpu` collects the promises. A generator, see jobs.js */
+  *warm(scene, camera, meshes, gpu) {
+    const seen = new Set(), compile = (l, shade) => { if (l.length) gpu.push(this.alone(scene, l, shade, (r) => r.compileAsync(scene, camera))); }; let lot = [];
     for (const m of meshes) { const fresh = !seen.has(m.material); if (fresh && lot.length) { compile(lot, false); lot = []; yield; } seen.add(m.material); lot.push(m); if (fresh || lot.length > 7) { compile(lot, false); lot = []; yield; } }
     compile(lot, false); yield; const cast = meshes.filter((m) => m.castShadow), floor = meshes.find((m) => m.receiveShadow); // the shadow pass only runs for something that receives shadows
     if (floor && this.q.shadow) for (let i = 0; i < cast.length; i += 24) { compile([floor, ...cast.slice(i, i + 24)], true); yield; }
+  }
+  /** Once those are done, one tiny draw, because some drivers only finish a shader when it is used */
+  *prove(scene, camera, meshes, gpu) {
     yield Promise.all(gpu); for (let i = 0; i < meshes.length; i += 32) { this.alone(scene, meshes.slice(i, i + 32), false, (r) => r.render(scene, camera)); yield; }
+    yield this.idle(); // or the first real picture would have to wait for all that
   }
   /** Resolves when the graphics card has caught up, or after a second and a half: a slow card must not keep the player waiting */
   idle() { return Promise.race([this.r.backend.device?.queue.onSubmittedWorkDone(), new Promise((ok) => setTimeout(ok, 1500))]); }

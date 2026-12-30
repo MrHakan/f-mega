@@ -1,7 +1,7 @@
 # F-MEGA: Storm Duel
 
 One-on-one race car duels on roads through canyons, storms, ice and a dead city. Drawn like an inked comic, in real time. Runs in the browser with WebGPU and falls back to WebGL2.
-English and Japanese. An original game: every car, track, sound and tune here is made in code for it, except the announcer's two lines, which are short recordings. The pilot pictures were drawn with an AI image model (gpt-image-2).
+English and Japanese. An original game: every car, track, sound and tune here is made in code for it, except the announcer's two lines, which are short recordings, and the pilots' voices, which were made with an AI voice model (Eleven v4). The pilot pictures were drawn with an AI image model (gpt-image-2).
 
 - **Modes:** duel against the computer, two players on one keyboard (split screen), time trial with a ghost
 - **Tracks:** Red Drop (a dark pipe you can drive all the way round, a shortcut off the edge), Copper Canyon (wide bends between striped cliffs, ore trains overhead), Gale Ridge (lightning, crosswind, storm fans), Aurora Pass (ice, corkscrew, avalanche gallery), Deep Vein (glass tunnel through a crystal mine). Each has its own road surface, barriers and lamps
@@ -9,7 +9,7 @@ English and Japanese. An original game: every car, track, sound and tune here is
 
 ## Pilots and weather
 
-Each car has its own pilot: Mira Halden (Kestrel), Idris Vale (Viper), Lorcan Vey (Rapier) and Nana Bruk (Mammoth). They cut in at key moments and can be turned off in Settings.
+Each car has its own pilot: Mira Halden (Kestrel), Idris Vale (Viper), Lorcan Vey (Rapier) and Nana Bruk (Mammoth). They cut in at key moments and speak Japanese, in either game language: at the start, when passing, in a wheel lock, when they win or take a hit, when lightning strikes or a rival slips past, and when they fall. Only one of them speaks at a time. They follow the effects volume and can be turned off in Settings.
 The weather worsens with every lap. On the last lap the music speeds up, and in Deep Vein the tunnel glass cracks and sand pours in.
 
 ## Wheel lock
@@ -72,7 +72,8 @@ URL options: `?lang=en|ja`, `?webgl` (force WebGL2), `?gfx=high|balanced|light` 
 | `js/sky.js`, `js/crafts.js`, `js/fx.js` | sky and palettes, cars, effects |
 | `js/jobs.js` | long work in small steps: tracks are built and their shaders compiled a little at a time |
 | `js/engine.js`, `js/ink.js` | renderer, split screen, and the comic look: contour lines, hatching, flat tones, impact frames |
-| `js/pilots.js`, `img/pilots/` | the four pilots: cards, voices, and one picture per mood (calm, push, win, lose) |
+| `js/pilots.js`, `img/pilots/` | the four pilots: cards, and one picture per mood (calm, push, win, lose) |
+| `js/voices.js`, `snd/pilots/` | the pilots' Japanese lines: one recording per pilot, and where each line is in it. Loaded in the background when the car select opens |
 | `js/audio.js` | synthesised engine, effects and the 7/8 music |
 | `js/intro.js` | the F-MEGA title on the loading screen |
 | `snd/` | the announcer: "F-Mega" on the title, "select your car" when the car select screen opens |
@@ -96,5 +97,6 @@ These parts keep their own terms:
 - **Library:** [three.js](https://threejs.org) in `vendor/`, MIT. The licence is next to the files.
 - **Fonts:** Sofia Sans and M PLUS 1p in `fonts/`, SIL Open Font License. The licences are next to the files.
 - **Announcer clips:** the two recordings in `snd/` were cut from a video and belong to its makers. The licence above does not cover them, and no permission to reuse them is given here.
+- **Pilot voices:** the recordings in `snd/pilots/` were made with an AI voice model (ElevenLabs Eleven v4, through Higgsfield) from lines written for this game. They are ready-made voices of that service. The licence above does not cover them; the terms of those services do, and they do not allow training AI models with them.
 
 The pilot pictures in `img/pilots/` were made with an AI image model (gpt-image-2).

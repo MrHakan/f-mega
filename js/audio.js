@@ -1,4 +1,5 @@
-// Sesler WebAudio ile sentezlenir; örnek dosyalar yalnız iki anonstur (snd/). Müzik 7/8 (2+2+3), kemençe tarzı paralel dörtlülerle özgün beste.
+// Sesler WebAudio ile sentezlenir; kayıtlar yalnız iki anons (snd/) ve pilotların sözleridir (snd/pilots/, js/voices.js). Müzik 7/8 (2+2+3), kemençe tarzı paralel dörtlülerle özgün beste.
+import { CLIPS, reel } from './voices.js';
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const DORIAN = [0, 2, 3, 5, 7, 9, 10], MIXO = [0, 2, 4, 5, 7, 9, 10], PHRYG = [0, 1, 4, 5, 7, 8, 10];
 const parse = (s) => s.split('|').map((b) => b.trim().split(/\s+/).map((x) => (x === '.' ? null : x === '-' ? 'r' : +x)));
@@ -20,7 +21,7 @@ const SONGS = {
 };
 
 export class Audio {
-  constructor() { this.vol = { music: 0.6, sfx: 0.8 }; this.eng = []; this.last = {}; this.clips = {}; for (const n of ['f-mega', 'select-your-car']) this.clips[n] = fetch(`snd/${n}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null); }
+  constructor() { this.vol = { music: 0.6, sfx: 0.8 }; this.eng = []; this.last = {}; this.clips = {}; this.reels = {}; this.films = {}; this.heard = {}; this.said = []; this.pilot = null; for (const n of ['f-mega', 'select-your-car']) this.clips[n] = fetch(`snd/${n}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null); }
   start() {
     if (this.c) { if (this.c.state === 'suspended') this.c.resume(); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return; const c = this.c = new C();
@@ -30,9 +31,9 @@ export class Audio {
     // kısa yankı
     const dl = c.createDelay(0.5), fb = c.createGain(), wet = c.createGain(); dl.delayTime.value = 0.21; fb.gain.value = 0.3; wet.gain.value = 0.22; dl.connect(fb).connect(dl); dl.connect(wet).connect(this.music); this.echo = dl;
     for (const n in this.clips) this.clips[n] = this.clips[n].then((b) => b && c.decodeAudioData(b)).catch(() => null);
-    if (this.want) this.play(this.want);
+    for (const id in this.reels) this.film(id); if (this.want) this.play(this.want);
   }
-  setVol(v) { Object.assign(this.vol, v); if (!this.c) return; this.music.gain.value = this.vol.music ** 2 * 0.55; this.sfx.gain.value = this.vol.sfx ** 2 * 0.9; this.vox.gain.value = this.vol.sfx ** 2 * 2.3; }
+  setVol(v) { Object.assign(this.vol, v); if (!this.c) return; this.music.gain.value = this.vol.music ** 2 * 0.55; this.sfx.gain.value = this.vol.sfx ** 2 * 0.9; this.vox.gain.value = this.vol.sfx ** 2 * 1.15; }
   play(id) {
     this.want = id; if (!this.c || this.song === SONGS[id]) return; this.song = SONGS[id]; this.pos = 0; this.next = this.c.currentTime + 0.08;
     clearInterval(this.timer); this.timer = setInterval(() => this.sched(), 30);
@@ -115,24 +116,23 @@ export class Audio {
   awake() { const c = this.c; return new Promise((r) => { const f = () => { if (c.state === 'running') { c.removeEventListener('statechange', f); r(); } }; c.addEventListener('statechange', f); c.resume()?.catch(() => {}); f(); }); }
   /** Anons: snd/ içindeki kaydı çalar, öncekini susturur; adsız çağrı yalnız susturur. Süreyi döndürür, wait ms içinde başlayamazsa 0 */
   async say(name, wait = 2000) {
-    const id = this.call = {}, c = this.c, old = this.caller, t0 = performance.now(); if (!c) return 0;
+    this.hushPilot(); const id = this.call = {}, c = this.c, old = this.caller, t0 = performance.now(); if (!c) return 0;
     if (old) { this.caller = null; const t = c.currentTime, g = this.bed.gain; old.g.gain.setTargetAtTime(0, t, 0.03); old.s.stop(t + 0.2); this.quiet = 0; g.cancelScheduledValues(t); g.setTargetAtTime(1, t, 0.1); }
     const b = name && await this.clips[name]; if (!b) return 0; if (c.state !== 'running') await this.awake(); if (this.call !== id || performance.now() - t0 > wait) return 0;
     const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.connect(g).connect(this.sfx); s.onended = () => { if (this.caller?.s === s) this.caller = null; }; s.start(); this.caller = { s, g }; this.hush(b.duration); return b.duration;
   }
-  /** Pilot sesi: ünlü biçimlendiricilerinden geçen kısa heceler (kelime değil, mırıltı) */
-  babble(voice, text, pan = 0) {
-    if (!this.c || this.c.state !== 'running') return; const c = this.c, n = Math.max(2, Math.min(9, Math.round([...text].length / (/[\u3040-\u9fff]/.test(text) ? 1.6 : 3.4)))), loud = /[!！]/.test(text) ? 1.25 : 1;
-    const out = c.createGain(), pn = c.createStereoPanner?.(); out.gain.value = 0.85 * loud; if (pn) { pn.pan.value = pan; out.connect(pn).connect(this.vox); } else out.connect(this.vox);
-    // aynı yerden konuşan yeni pilot öncekinin sözünü keser
-    this.said ??= {}; this.said[pan]?.gain.setTargetAtTime(0, c.currentTime, 0.015); this.said[pan] = out; this.hush(voice.rate * (n * 1.5 + 0.4));
-    for (let i = 0; i < n; i++) {
-      const t = c.currentTime + 0.02 + i * voice.rate * 1.5, len = voice.rate * (i === n - 1 ? 1.7 : 1.1), [f1, f2] = voice.v[Math.floor(Math.random() * voice.v.length)], o = c.createOscillator(), g = c.createGain(), k = voice.f * (1 + (Math.random() - 0.5) * 0.18) * (i === n - 1 ? 0.88 : 1) * (loud > 1 ? 1.12 : 1);
-      o.type = 'sawtooth'; o.frequency.setValueAtTime(k * 1.06, t); o.frequency.linearRampToValueAtTime(k * 0.95, t + len);
-      for (const [f, q, v] of [[f1, 6, 0.75], [f2, 9, 0.4]]) { const b = c.createBiquadFilter(), bg = c.createGain(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; bg.gain.value = v; o.connect(b).connect(bg).connect(g); }
-      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.5, t + 0.018); g.gain.setValueAtTime(0.42, t + len * 0.6); g.gain.exponentialRampToValueAtTime(0.0008, t + len); g.connect(out); o.start(t); o.stop(t + len + 0.03);
-    }
+  /** Pilotların kayıtlarını önceden indirir, kimseyi bekletmez */
+  cast(ids) { if (this.vol.sfx) for (const id of ids) { this.reels[id] ??= fetch(reel(id)).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null).then((b) => { if (!b) delete this.reels[id]; return b; }); this.film(id); } }
+  async film(id) { const b = await this.reels[id]; if (!b || !this.c || id in this.films) return; this.films[id] = null; this.films[id] = await this.c.decodeAudioData(b).catch(() => null); }
+  /** Pilotun Japonca sözü. Aynı anda tek pilot konuşur: önemli söz (prio) ötekini keser, eşiti kısa süre sırasını bekler, gerisi sessiz geçer. Aynı söz 12 saniye içinde yinelenmez. Çalacaksa true */
+  voice(id, key, k, pan = 0, prio = 0) {
+    const c = this.c, cut = CLIPS[id]?.[key]?.[k], b = this.films[id]; if (!c || c.state !== 'running' || !this.vol.sfx || !cut || !b || this.caller) return false;
+    const t = c.currentTime, name = `${id}.${key}.${k}`, [at, len] = cut, v = this.pilot; if (t < (this.heard[name] ?? -1e9) + 12) return false; let start = t + 0.02;
+    if (v && v.end > t) { if (prio > v.prio) this.hushPilot(); else if (prio < v.prio || v.next || v.end - t > 1.6) return false; else start = v.end + 0.12; }
+    const s = c.createBufferSource(), g = c.createGain(), pn = c.createStereoPanner?.(); s.buffer = b; g.gain.value = 1; s.connect(g); if (pn) { pn.pan.value = pan; g.connect(pn).connect(this.vox); } else g.connect(this.vox);
+    s.start(start, at, len); this.heard[name] = t; this.said.push(s); s.onended = () => { this.said = this.said.filter((q) => q !== s); }; this.pilot = { end: start + len, prio, next: start > t + 0.1 }; this.hush(start + len - t); return true;
   }
+  hushPilot() { for (const s of this.said) s.stop(); this.said = []; this.pilot = null; }
   horn(f, len, v) { const c = this.c, t = c.currentTime, g = c.createGain(), l = c.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = f * 5; g.connect(l).connect(this.sfx); this.env(g, t, 0.03, v, len); for (const m of [1, 1.006, 1.5]) this.osc('sawtooth', f * m, t, len, g); }
 
   metal(base, v, len = 0.5) { [1, 1.48, 2.11, 2.74, 3.91].forEach((m, i) => this.tone(base * m, base * m * 0.985, len * (1 - i * 0.14), v / (1 + i * 0.7), i % 2 ? 'square' : 'triangle')); }
@@ -163,6 +163,6 @@ export class Audio {
   /** Ağır çekim: müzik boğulur, motorların perdesi düşer */
   slow(ts) { this.ts = ts; this.tone_(); }
   tone_() { if (!this.c) return; const k = Math.max(this.uk || 0, (1 - (this.ts ?? 1)) * 1.05); if (Math.abs((this.mk ?? 0) - k) > 0.03) { this.mk = k; this.muf.frequency.setTargetAtTime(18000 * Math.pow(0.045, k), this.c.currentTime, 0.06); } }
-  mute() { for (const e of this.eng) { const t = this.c.currentTime; for (const g of [e.out, e.wg, e.tg]) g.gain.setTargetAtTime(0, t, 0.03); } this.grind(0); }
+  mute() { this.hushPilot(); for (const e of this.eng) { const t = this.c.currentTime; for (const g of [e.out, e.wg, e.tg]) g.gain.setTargetAtTime(0, t, 0.03); } this.grind(0); }
   enginesOff() { for (const e of this.eng) { e.out.gain.value = e.wg.gain.value = e.tg.gain.value = 0; e.o.forEach((q) => q.stop()); e.w.stop(); } this.eng = []; if (this.gr) { this.gr.g.gain.value = 0; this.gr.w.stop(); this.gr.lo.stop(); this.gr = null; } }
 }

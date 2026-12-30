@@ -1,7 +1,7 @@
 # F-MEGA: Storm Duel
 
 One-on-one race car duels on roads through canyons, storms, ice and a dead city. Drawn like an inked comic, in real time. Runs in the browser with WebGPU and falls back to WebGL2.
-English and Japanese. An original game: every car, track, sound and tune here is made in code for it. The pilot pictures were drawn with an AI image model (gpt-image-2).
+English and Japanese. An original game: every car, track, sound and tune here is made in code for it, except the announcer on the car select screen, which is a short recording. The pilot pictures were drawn with an AI image model (gpt-image-2).
 
 - **Modes:** duel against the computer, two players on one keyboard (split screen), time trial with a ghost
 - **Tracks:** Red Drop (a dark pipe you can drive all the way round, a shortcut off the edge), Copper Canyon (wide bends between striped cliffs, ore trains overhead), Gale Ridge (lightning, crosswind, storm fans), Aurora Pass (ice, corkscrew, avalanche gallery), Deep Vein (glass tunnel through a crystal mine). Each has its own road surface, barriers and lamps
@@ -72,6 +72,7 @@ URL options: `?lang=en|ja`, `?webgl` (force WebGL2), `?gfx=high|balanced|light` 
 | `js/engine.js`, `js/ink.js` | renderer, split screen, and the comic look: contour lines, hatching, flat tones, impact frames |
 | `js/pilots.js`, `img/pilots/` | the four pilots: cards, voices, and one picture per mood (calm, push, win, lose) |
 | `js/audio.js` | synthesised engine, effects and the 7/8 music |
+| `snd/select-your-car.mp3` | the announcer heard when the car select screen opens |
 
 ## Keeping it smooth
 

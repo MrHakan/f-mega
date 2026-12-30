@@ -318,7 +318,7 @@ function drawMap() {
 
 /* ---------- akış ---------- */
 function show(id) { for (const s of ['load', 'title', 'setup', 'pause', 'result']) $(s).hidden = s !== id; }
-function go(s) { state = s; body.dataset.state = s; input.capture = s === 'race'; show(s === 'race' ? null : s); if (s !== 'race') body.classList.remove('count'); const f = { title: 'play', setup: 'race', result: 'next' }[s]; if (f && !coarse) $(f).focus({ preventScroll: true }); }
+function go(s) { state = s; audio.announce(s === 'setup'); body.dataset.state = s; input.capture = s === 'race'; show(s === 'race' ? null : s); if (s !== 'race') body.classList.remove('count'); const f = { title: 'play', setup: 'race', result: 'next' }[s]; if (f && !coarse) $(f).focus({ preventScroll: true }); }
 function demo() {
   ghost = null; const A = CRAFTS[Math.floor(Math.random() * 2)], B = CRAFTS[2 + Math.floor(Math.random() * 2)]; setCraft(1, null); setCraft(0, A.id); setCraft(1, B.id); if (slots[2]) slots[2].g.visible = false;
   race = new Race(track, [new Racer(track, A, { x: -4, dist: track.length * 0.02 }), new Racer(track, B, { x: 4, dist: track.length * 0.018 })], { laps: 99, countdown: 0 }); race.racers.forEach((r) => (r.v = 90)); pilots = [new Pilot(LEVELS[1], 1), new Pilot(LEVELS[1], 2)]; showCrafts(2); shot = { i: 0, t: 0 };

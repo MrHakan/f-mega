@@ -1,1 +1,1 @@
-{"type":"module","private":true,"scripts":{"start":"python3 -m http.server 8080","test":"node tools/jobs-test.mjs && node tools/sim-test.mjs"}}
+{"type":"module","private":true,"license":"AGPL-3.0-only","scripts":{"start":"python3 -m http.server 8080","test":"node tools/jobs-test.mjs && node tools/sim-test.mjs"}}

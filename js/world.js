@@ -4,7 +4,8 @@ import { Fn, vec3, mix, sin, abs, dot, normalize, positionWorld, normalWorld, mx
 import { smoothstep } from './tsl-util.js';
 import { U } from './sky.js';
 import { rng, frameMatrix, tunnelParts } from './road.js';
-import { makeLand, buildWaste, clearance } from './waste.js';
+import { makeLand } from './land.js';
+import { buildWaste, clearance } from './waste.js';
 import { SETS, rockMaterial } from './sets.js';
 import { copies, crystal } from './kit.js';
 

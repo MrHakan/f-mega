@@ -54,7 +54,8 @@ legend{font-size:26px;line-height:1;padding:0 0 8px}
 [aria-pressed=true]{background:var(--bone)!important;color:var(--ink)}
 .tracks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
 .tracks button{display:grid;gap:6px;padding:10px 4px;background:#1a3157;line-height:1.1;font-size:15px}
-.tracks.busy [aria-pressed=true] path{stroke-dasharray:90 60;animation:lap 1s linear infinite}@keyframes lap{to{stroke-dashoffset:-150}}
+.tracks.busy [aria-pressed=true]{position:relative;overflow:hidden}.tracks.busy [aria-pressed=true]::after{content:"";position:absolute;inset:auto 0 0;height:7px;background:var(--red,#d7263d);animation:haul .7s ease-in-out infinite alternate}@keyframes haul{from{transform:translateX(-62%)}to{transform:translateX(62%)}} /* only transform and opacity move here: those keep going while the script is busy */
+#gl{transition:opacity .18s}.building #gl{opacity:.42}
 #load p::after{content:"";display:block;height:6px;margin-top:14px;background:linear-gradient(90deg,transparent,var(--yellow),transparent) 0/40% 100% no-repeat;animation:rev 1.1s ease-in-out infinite alternate}@keyframes rev{to{background-position:100%}}
 .tracks svg{width:100%;height:clamp(70px,15vh,150px);fill:none;stroke:currentColor;stroke-width:26;stroke-linejoin:round}
 #trackInfo{min-height:4.4em;font-size:16px}
@@ -306,3 +307,4 @@ body.touching .pilot p{margin-bottom:12px}body.touching.locked .bar{display:none
 .boot.calm *,#load.wait .calm~p{animation:none!important}
 @media(max-aspect-ratio:1/1){.boot .word{top:42%}}
 #opts a{color:var(--yellow)}
+#times{position:fixed;inset:auto 0 0;z-index:99;margin:0;padding:6px 10px;background:#000c;color:#fff;font:13px/1.4 monospace;white-space:pre-wrap;-webkit-user-select:text;user-select:text}

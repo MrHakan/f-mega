@@ -53,10 +53,10 @@ All paths are relative and every library and font is in the repository, so it wo
 
 ```
 npm start        # http://localhost:8080 (needs Python 3)
-npm test         # races the computer drivers on every track, no browser needed
+npm test         # checks the job runner and the script list, races the computer drivers on every track; no browser needed
 ```
 
-URL options: `?lang=en|ja`, `?webgl` (force WebGL2), `?gfx=high|balanced|light` (graphics: high, balanced, light).
+URL options: `?lang=en|ja`, `?webgl` (force WebGL2), `?gfx=high|balanced|light` (graphics: high, balanced, light), `?times` (shows how long each part of the start and each newly picked track took, in milliseconds).
 
 ## Where things are
 
@@ -67,6 +67,7 @@ URL options: `?lang=en|ja`, `?webgl` (force WebGL2), `?gfx=high|balanced|light` 
 | `js/track.js` | track shapes and features |
 | `js/sim.js` | driving physics, computer drivers, race rules |
 | `js/road.js`, `js/surface.js` | road shape; road surfaces, barriers and lamp posts per track |
+| `js/land.js`, `js/land-worker.js` | height of the ground, worked out on another processor core |
 | `js/waste.js`, `js/world.js`, `js/sets.js`, `js/kit.js` | ground, shared scenery, the cliffs and big structures of each track, and the parts they are built from |
 | `js/sky.js`, `js/crafts.js`, `js/fx.js` | sky and palettes, cars, effects |
 | `js/jobs.js` | long work in small steps: tracks are built and their shaders compiled a little at a time |
@@ -78,8 +79,11 @@ URL options: `?lang=en|ja`, `?webgl` (force WebGL2), `?gfx=high|balanced|light` 
 
 ## Keeping it smooth
 
-- Tracks and cars are built once and kept. The picked track comes first, the others follow in the background while the menus run; nothing is built during a race.
-- A track is only shown when every shader is ready (`warm()` in `js/engine.js`). Anything new that can appear in a race has to be in the list in `ready()` in `js/main.js`, or it will stutter the first time it is seen.
+- Tracks and cars are built once and kept. The picked track comes first, the others follow in the background while the menus run; nothing is built during a race. While a track that was just picked is being built, the picture in the garage is held still.
+- Most of the loading time goes into shaders: three.js writes one for every new graph of nodes, even if it comes out the same as another. Make a graph once, outside the function that builds things, and let every material that looks like it use the same one. What differs between them goes into `material.userData` and is read with `tint()` from `js/kit.js`, or into `mesh.userData`.
+- Light from the sky goes through `skyLight()` in `js/sky.js`. Plain `scene.environment` gives the same picture and takes about twice as long to build a shader.
+- A new file in `js/` also goes into the list at the top of `index.html`; `npm test` checks that.
+- A track is only shown when every shader is ready (`warm()` in `js/engine.js`). Anything new that can appear in a race has to be in the list in `news()` in `js/main.js`, or it will stutter the first time it is seen.
 - Functions that build a track are generators: `yield` between steps of a few milliseconds.
 - For many copies of a shape use `copies()` or `many()` from `js/kit.js`, not `THREE.InstancedMesh`: three.js writes a new shader for every one of those.
 

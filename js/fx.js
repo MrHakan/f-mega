@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { Fn, vec2, vec3, vec4, float, uniform, attribute, cameraProjectionMatrix, cameraViewMatrix, mix, max, abs, length, normalize, exp, uv, varying, step, fract, sin, clamp, mod } from 'three/tsl';
 import { smoothstep } from './tsl-util.js';
 import { U } from './sky.js';
+import { tint } from './kit.js';
 
 const quad = () => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
 
@@ -51,11 +52,13 @@ export function makeWeather(kind, q) {
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 9; mesh.amount = (k) => { amt.value = k; }; mesh.track = (c, v) => { cam.value.copy(c); cv.value.copy(v); }; return mesh;
 }
 
-const skins = new Map();
-/** Trails of one colour share a material, and with it the shader */
+const skins = new Map(), RIBBON = tint('tone').mul(1.8).add(0.25), SOOT = vec3(0.02, 0.02, 0.025), ALPHA = attribute('al', 'float');
+/** A number that lives on the mesh, in userData: meshes with one material, and with it one shader, can still differ */
+const own = (n, start = 0) => uniform(start).onObjectUpdate(({ object }) => object.userData[n].value);
+/** Trails of one colour share a material; all colours share the shader */
 function trailSkin(color, dark) {
   const k = dark ? 'dark' : color; if (skins.has(k)) return skins.get(k);
-  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }), c = new THREE.Color(color); m.colorNode = vec3(c.r, c.g, c.b).mul(1.8).add(0.25); m.opacityNode = attribute('al', 'float'); if (dark) { m.blending = THREE.NormalBlending; m.colorNode = vec3(0.02, 0.02, 0.025); Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); }
+  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }); m.userData.tone = new THREE.Color(color); m.colorNode = RIBBON; m.opacityNode = ALPHA; if (dark) { m.blending = THREE.NormalBlending; m.colorNode = SOOT; Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); }
   skins.set(k, m); return m;
 }
 /** Kanat ucu izi: kayarken ve rüzgâr basarken parlayan şerit */
@@ -77,13 +80,13 @@ export class Trail {
 export class Storm {
   constructor() {
     this.group = new THREE.Group(); this.slots = [];
-    for (let i = 0; i < 5; i++) {
-      const hot = uniform(0), k = uniform(0), m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    {
+      const hot = own('hot'), k = own('k'), m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
       const q = length(uv().sub(0.5)).mul(2), ring = (r, w) => smoothstep(0, w, abs(q.sub(r))).oneMinus();
       m.colorNode = mix(mix(vec3(2.6, 1.7, 0.2), vec3(3.4, 0.5, 0.1), step(0.7, k)), vec3(0.6, 1.9, 3.6), hot); m.opacityNode = mix(max(ring(0.9, 0.07), ring(float(0.9).mul(k.oneMinus()), 0.06)).mul(sin(U.time.mul(k.mul(26).add(10))).mul(0.3).add(0.7)), ring(0.85, 0.12).add(smoothstep(1, 0, q).mul(0.55)).add(ring(fract(U.time.mul(1.4)), 0.12).mul(0.6)), hot);
-      const ringM = new THREE.Mesh(new THREE.PlaneGeometry(8, 8).rotateX(-Math.PI / 2), m); ringM.matrixAutoUpdate = false; ringM.visible = false; ringM.renderOrder = 4;
       const cm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide }); cm.colorNode = m.colorNode; cm.opacityNode = uv().y.oneMinus().pow(2.4).mul(mix(k.mul(0.22).add(0.05), float(0.35), hot));
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.6, 26, 24, 1, true).translate(0, 13, 0), cm); ringM.add(col); this.slots.push({ ringM, hot, k }); this.group.add(ringM);
+      const flat = new THREE.PlaneGeometry(8, 8).rotateX(-Math.PI / 2), tall = new THREE.CylinderGeometry(3.6, 3.6, 26, 24, 1, true).translate(0, 13, 0);
+      for (let i = 0; i < 5; i++) { const now = { hot: { value: 0 }, k: { value: 0 } }, ringM = new THREE.Mesh(flat, m); ringM.matrixAutoUpdate = false; ringM.visible = false; ringM.renderOrder = 4; const col = new THREE.Mesh(tall, cm); ringM.add(col); Object.assign(ringM.userData, now); Object.assign(col.userData, now); this.slots.push({ ringM, ...now }); this.group.add(ringM); }
     }
     this.fade = uniform(0); const bm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }); bm.colorNode = vec3(5, 6.5, 10); bm.opacityNode = this.fade;
     this.bolt = new THREE.Mesh(new THREE.BufferGeometry(), bm); this.bolt.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * 6 * 90), 3)); this.bolt.frustumCulled = false; this.bolt.renderOrder = 7; this.group.add(this.bolt);
@@ -103,10 +106,10 @@ export class Storm {
 /** Turbo ve çarpışmada açılıp sönen şok halkaları */
 export class Rings {
   constructor(n = 7) {
+    const k = own('k', 1), col = own('col', new THREE.Color('#fff')), m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide }), q = length(uv().sub(0.5)).mul(2), e = abs(q.sub(0.86)), quad2 = new THREE.PlaneGeometry(2, 2);
+    m.colorNode = col.mul(2.4); m.opacityNode = smoothstep(0.13, 0, e).add(smoothstep(0.86, 0.3, q).oneMinus().mul(step(q, 0.86)).mul(0.25)).mul(k.oneMinus().pow(1.6));
     this.group = new THREE.Group(); this.i = 0; this.slots = Array.from({ length: n }, () => {
-      const k = uniform(1), col = uniform(new THREE.Color('#fff')), m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide }), q = length(uv().sub(0.5)).mul(2), e = abs(q.sub(0.86));
-      m.colorNode = col.mul(2.4); m.opacityNode = smoothstep(0.13, 0, e).add(smoothstep(0.86, 0.3, q).oneMinus().mul(step(q, 0.86)).mul(0.25)).mul(k.oneMinus().pow(1.6));
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); mesh.matrixAutoUpdate = false; mesh.visible = false; mesh.renderOrder = 6; mesh.frustumCulled = false; this.group.add(mesh); return { k, col, mesh, t: 9, base: new THREE.Matrix4(), size: 1, life: 1 };
+      const k = { value: 1 }, col = { value: new THREE.Color('#fff') }, mesh = new THREE.Mesh(quad2, m); Object.assign(mesh.userData, { k, col }); mesh.matrixAutoUpdate = false; mesh.visible = false; mesh.renderOrder = 6; mesh.frustumCulled = false; this.group.add(mesh); return { k, col, mesh, t: 9, base: new THREE.Matrix4(), size: 1, life: 1 };
     }); this.S = new THREE.Matrix4();
   }
   add(matrix, size, life, color) { const s = this.slots[this.i = (this.i + 1) % this.slots.length]; s.base.copy(matrix); s.size = size; s.life = life; s.t = 0; s.col.value.set(color); }

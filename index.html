@@ -20,6 +20,35 @@
 <link rel="preload" href="fonts/sofia-sans-extra-condensed-latin-900-italic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.webgpu.min.js","three/webgpu":"./vendor/three.webgpu.min.js","three/tsl":"./vendor/three.tsl.min.js"}}</script>
+<!-- Every script at once: found one inside the other they would take three trips to the server. tools/preload-test.mjs keeps this list complete -->
+<link rel="modulepreload" href="vendor/three.core.min.js">
+<link rel="modulepreload" href="vendor/three.webgpu.min.js">
+<link rel="modulepreload" href="vendor/three.tsl.min.js">
+<link rel="modulepreload" href="vendor/BloomNode.js">
+<link rel="modulepreload" href="js/intro.js">
+<link rel="modulepreload" href="js/audio.js">
+<link rel="modulepreload" href="js/i18n.js">
+<link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="js/config.js">
+<link rel="modulepreload" href="js/crafts.js">
+<link rel="modulepreload" href="js/engine.js">
+<link rel="modulepreload" href="js/fx.js">
+<link rel="modulepreload" href="js/ink.js">
+<link rel="modulepreload" href="js/input.js">
+<link rel="modulepreload" href="js/jobs.js">
+<link rel="modulepreload" href="js/kit.js">
+<link rel="modulepreload" href="js/land.js">
+<link rel="modulepreload" href="js/pilots.js">
+<link rel="modulepreload" href="js/road.js">
+<link rel="modulepreload" href="js/sets.js">
+<link rel="modulepreload" href="js/sim.js">
+<link rel="modulepreload" href="js/sky.js">
+<link rel="modulepreload" href="js/surface.js">
+<link rel="modulepreload" href="js/track.js">
+<link rel="modulepreload" href="js/tsl-util.js">
+<link rel="modulepreload" href="js/waste.js">
+<link rel="modulepreload" href="js/world.js">
+<link rel="preload" href="snd/f-mega.mp3" as="fetch" crossorigin>
 </head>
 <body data-state="load">
 <canvas id="gl" aria-label="Game view"></canvas>

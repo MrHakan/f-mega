@@ -5,8 +5,8 @@ import { smoothstep } from './tsl-util.js';
 import { U } from './sky.js';
 import { extrude, frameMatrix, tunnelParts } from './road.js';
 import { EDGE } from './surface.js';
-import { wave, crag } from './waste.js';
-import { Kit, paint, crystal, many, wires, rgb } from './kit.js';
+import { wave, crag } from './land.js';
+import { Kit, paint, crystal, many, wires, rgb, tint } from './kit.js';
 
 const UP = new THREE.Vector3(0, 1, 0), D = new THREE.Object3D(), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), ease = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const place = (x, y, z, ry = 0, sx = 1, sy = sx, sz = sx, rx = 0, rz = 0) => { D.position.set(x, y, z); D.rotation.set(rx, ry, rz); D.scale.set(sx, sy, sz); D.updateMatrix(); return D.matrix.clone(); };
@@ -25,10 +25,11 @@ function beside(c, n, lo, hi, rad, { bias = 1.6, reserve = false } = {}) {
   return o.sort((a, b) => a.s - b.s);
 }
 /** Leaves and grass bend with the wind; the higher the point, the more */
-const sway = (m, k) => { const h = positionGeometry.y; m.positionNode = positionLocal.add(vec3(1, 0, 0.45).mul(sin(U.time.mul(2.6).add(positionLocal.x.mul(0.07)).add(positionLocal.z.mul(0.05))).mul(0.5).add(0.6)).mul(h.mul(h)).mul(k)); return m; };
+const SWAY = {}, BLADES = mix(tint('low'), tint('high'), positionGeometry.y.add(mx_noise_float(positionWorld.mul(0.12)).mul(0.5)));
+const sway = (m, k) => { const h = positionGeometry.y; m.positionNode = SWAY[k] ??= positionLocal.add(vec3(1, 0, 0.45).mul(sin(U.time.mul(2.6).add(positionLocal.x.mul(0.07)).add(positionLocal.z.mul(0.05))).mul(0.5).add(0.6)).mul(h.mul(h)).mul(k)); return m; };
 function tufts(c, n, cols, size) {
   const k = new Kit(), g = new THREE.BufferGeometry(), P = []; for (let i = 0; i < 9; i++) { const a = i * 2.4, q = 0.12 + (i % 3) * 0.16, x = Math.cos(a) * q, z = Math.sin(a) * q, w = 0.09, h = 0.6 + (i * 37 % 10) / 14; P.push(x - Math.sin(a) * w, 0, z + Math.cos(a) * w, x + Math.sin(a) * w, 0, z - Math.cos(a) * w, x * 2.3, h, z * 2.3); } g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); k.put(g, '#ffffff');
-  const m = sway(new THREE.MeshStandardNodeMaterial({ roughness: 0.9, side: THREE.DoubleSide }), 0.16); m.colorNode = mix(rgb(cols[0]), rgb(cols[1]), positionGeometry.y.add(mx_noise_float(positionWorld.mul(0.12)).mul(0.5)));
+  const m = sway(new THREE.MeshStandardNodeMaterial({ roughness: 0.9, side: THREE.DoubleSide }), 0.16); m.colorNode = BLADES; m.userData.low = new THREE.Color(cols[0]); m.userData.high = new THREE.Color(cols[1]);
   c.g.add(many(k.done(), m, beside(c, Math.round(n * c.detail), 2.6, 34, 0.4, { bias: 2 }).map((q) => { const e = size * (0.6 + c.r() * 0.9); return place(q.x, q.y - 0.1, q.z, c.r() * 6, e * 1.2, e, e * 1.2); }), { ink: 0.25, size: 200 }));
 }
 

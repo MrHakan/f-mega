@@ -1,6 +1,6 @@
 // Building kit for scenery: boxes, tubes, beams and lattice masts merged into one painted geometry, and helpers to draw many copies.
 import * as THREE from 'three/webgpu';
-import { Fn, vec3, mat4, mix, sin, dot, normalize, step, attribute, positionLocal, normalLocal, positionWorld, normalWorld, transformNormal, mx_noise_float } from 'three/tsl';
+import { Fn, vec3, mat4, materialReference, mix, sin, dot, normalize, step, attribute, positionLocal, normalLocal, positionWorld, normalWorld, transformNormal, mx_noise_float } from 'three/tsl';
 import { U } from './sky.js';
 
 const V = (a) => new THREE.Vector3(...a), UP = new THREE.Vector3(0, 1, 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), ONE = new THREE.Vector3(1, 1, 1), cc = new THREE.Color();
@@ -25,15 +25,21 @@ export class Kit {
   }
   done() { const g = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', this.P, 3], ['normal', this.N, 3], ['color', this.C, 3], ['lit', this.L, 1]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); return g; }
 }
+// three.js writes a shader for every new graph of nodes, tens of milliseconds each. So graphs are made once and shared by all materials that look alike, on every track;
+// colours that differ are read from the material: tint('rock') is material.userData.rock.
+export const tint = (n) => materialReference('userData.' + n, 'color');
+const PAINT = attribute('color', 'vec3'), WORN = PAINT.mul(mx_noise_float(positionWorld.mul(0.3)).mul(0.3).add(1)), LIT = PAINT.mul(attribute('lit', 'float'));
 /** Material for kit geometry: painted and a little weathered */
-export function paint(o = {}) { const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.8, ...o }), c = attribute('color', 'vec3'); m.colorNode = c.mul(mx_noise_float(positionWorld.mul(0.3)).mul(0.3).add(1)); m.emissiveNode = c.mul(attribute('lit', 'float')); return m; }
+export function paint(o = {}) { const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.8, ...o }); m.colorNode = WORN; m.emissiveNode = LIT; return m; }
+const GLOW = Fn(() => { const k = mx_noise_float(positionWorld.xz.mul(0.013)), lit = dot(normalWorld, normalize(vec3(0.4, 0.75, 0.3))).mul(0.45).add(0.6), c = mix(mix(vec3(0.15, 1.3, 1.15), vec3(1.5, 0.28, 1.05), step(-0.08, k)), vec3(1.7, 0.95, 0.18), step(0.24, k)); return c.mul(lit).mul(sin(U.time.mul(0.9).add(k.mul(20))).mul(0.12).add(0.95)); })();
 /** Glowing crystal; the colour drifts from place to place */
-export function crystal() { const m = new THREE.MeshBasicNodeMaterial({ fog: true }); m.colorNode = Fn(() => { const k = mx_noise_float(positionWorld.xz.mul(0.013)), lit = dot(normalWorld, normalize(vec3(0.4, 0.75, 0.3))).mul(0.45).add(0.6), c = mix(mix(vec3(0.15, 1.3, 1.15), vec3(1.5, 0.28, 1.05), step(-0.08, k)), vec3(1.7, 0.95, 0.18), step(0.24, k)); return c.mul(lit).mul(sin(U.time.mul(0.9).add(k.mul(20))).mul(0.12).add(0.95)); })(); return m; }
+export function crystal() { const m = new THREE.MeshBasicNodeMaterial({ fog: true }); m.colorNode = GLOW; return m; }
 const ROWS = ['instA', 'instB', 'instC', 'instD'], INST = mat4(...ROWS.map((n) => attribute(n, 'vec4')));
+const PLACED = new Map();
 /** Lets a material draw copies() as well as plain meshes */
 function placed(mat) {
-  if (mat.userData.placed) return mat; mat.userData.placed = true; const own = mat.positionNode;
-  mat.positionNode = Fn((b) => { if (own) positionLocal.assign(own); if (b.geometry.attributes.instA) { positionLocal.assign(INST.mul(positionLocal).xyz); if (b.geometry.attributes.normal) normalLocal.assign(transformNormal(normalLocal, INST)); } return positionLocal; })(); return mat;
+  if (mat.userData.placed) return mat; mat.userData.placed = true; const own = mat.positionNode; if (PLACED.has(own)) { mat.positionNode = PLACED.get(own); return mat; }
+  mat.positionNode = Fn((b) => { if (own) positionLocal.assign(own); if (b.geometry.attributes.instA) { positionLocal.assign(INST.mul(positionLocal).xyz); if (b.geometry.attributes.normal) normalLocal.assign(transformNormal(normalLocal, INST)); } return positionLocal; })(); PLACED.set(own, mat.positionNode); return mat;
 }
 /** Many copies of one shape in a single draw. three.js writes a new shader for every InstancedMesh; here the matrices are vertex data, so all copies in one material share one shader. */
 export function copies(geo, mat, list, { ink, cull = true } = {}) {

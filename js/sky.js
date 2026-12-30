@@ -1,6 +1,6 @@
 // Gökyüzü: palet uniform'ları + TSL gölgelendiricileri (WebGPU → WGSL, WebGL2 → GLSL).
 import * as THREE from 'three/webgpu';
-import { Fn, vec2, vec3, vec4, float, uniform, mix, sin, cos, fract, floor, dot, normalize, reflect, pow, max, abs, exp, clamp, positionLocal, positionWorld, cameraPosition, mx_noise_float, mx_fractal_noise_float, length, hash, varying, step, Discard } from 'three/tsl';
+import { Fn, vec2, vec3, vec4, float, uniform, mix, sin, cos, fract, floor, dot, normalize, reflect, pow, max, abs, exp, clamp, positionLocal, positionWorld, cameraPosition, mx_noise_float, mx_fractal_noise_float, length, hash, varying, step, Discard, texture, If, log2, exp2, nodeObject } from 'three/tsl';
 import { smoothstep } from './tsl-util.js';
 
 const C = (h) => new THREE.Color(h);
@@ -91,6 +91,28 @@ export function makeSky() {
     return vec4(mix(c, U.cloudCol.mul(lit).add(vec3(0.7, 0.75, 0.95).mul(U.flash)), cover.mul(0.9)), 1);
   })();
   const sky = new THREE.Mesh(new THREE.SphereGeometry(4200, 48, 24), m); sky.frustumCulled = false; sky.renderOrder = -10; return sky;
+}
+/** Soft light from the sky, read from the map PMREMGenerator makes. It gives what scene.environment gives, but three.js writes that lookup out in full, two or three times in every material,
+ *  and building a shader took twice as long for it. Here the sums are two functions that are written once for all shaders. (Such a function must not use uniforms or textures: its text is kept.) */
+export function skyLight(map) {
+  const h = map.image.height, top = Math.log2(h) - 2, side = 2 ** top, inputs = (l) => l.map(([name, type]) => ({ name, type })), line = (r, a, b, u, v) => r.sub(a).mul((v - u) / (b - a)).add(u);
+  const level = Fn(([r]) => { // how blurred a copy of the sky a rough surface sees
+    const m = log2(r.mul(1.16)).mul(-2).toVar();
+    If(r.greaterThanEqual(0.8), () => { m.assign(line(r, 1, 0.8, -2, -1)); }).ElseIf(r.greaterThanEqual(0.4), () => { m.assign(line(r, 0.8, 0.4, -1, 2)); }).ElseIf(r.greaterThanEqual(0.305), () => { m.assign(line(r, 0.4, 0.305, 2, 3)); }).ElseIf(r.greaterThanEqual(0.21), () => { m.assign(line(r, 0.305, 0.21, 3, 4)); });
+    return clamp(m, -2, top);
+  }).setLayout({ name: 'skyLevel', type: 'float', inputs: inputs([['r', 'float']]) });
+  const spot = Fn(([d, l]) => { // where that direction is in that copy: six sides in two rows of three
+    const a = abs(d).toVar(), q = vec2(0).toVar(), face = float(0).toVar();
+    If(a.x.greaterThan(a.z).and(a.x.greaterThan(a.y)), () => { const on = step(0, d.x); face.assign(mix(float(3), float(0), on)); q.assign(vec2(mix(d.z.negate(), d.z, on), d.y).div(a.x)); })
+      .ElseIf(a.z.greaterThanEqual(a.x).and(a.z.greaterThan(a.y)), () => { const on = step(0, d.z); face.assign(mix(float(5), float(2), on)); q.assign(vec2(mix(d.x, d.x.negate(), on), d.y).div(a.z)); })
+      .Else(() => { const on = step(0, d.y); face.assign(mix(float(4), float(1), on)); q.assign(vec2(d.x.negate(), mix(d.z, d.z.negate(), on)).div(a.y)); });
+    const size = exp2(max(l, 4)).toVar(), low = step(2.5, face).toVar();
+    return q.mul(0.5).add(0.5).mul(size.sub(2)).add(1).add(vec2(face.sub(low.mul(3)).mul(size).add(max(float(4).sub(l), 0).mul(48)), low.mul(size).add(float(side).sub(size).mul(4)))).div(vec2(3 * Math.max(side, 112), h));
+  }).setLayout({ name: 'skySpot', type: 'vec2', inputs: inputs([['d', 'vec3'], ['l', 'float']]) });
+  return nodeObject(new (class extends THREE.Node {
+    constructor() { super('vec3'); }
+    setup({ context }) { const v = context.getUV(this), d = vec3(v.x, v.y.negate(), v.z).toVar(), l = level(context.getTextureLevel(this)).toVar(), at = (k) => texture(map, spot(d, k), 0).rgb, l0 = floor(l).toVar(); return mix(at(l0), at(l0.add(1)), l.sub(l0)); }
+  })());
 }
 /** Ortam ışığı (IBL) için sade gökyüzü */
 export function makeEnvScene() {

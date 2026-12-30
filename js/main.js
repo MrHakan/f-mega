@@ -4,9 +4,10 @@ import { t as T, setLang, lang, LANGS, NAMES } from './i18n.js';
 import { TRACKS, Track, clamp, lerp, TUBE_W } from './track.js';
 import { CRAFTS, LEVELS, WHIRL, Racer, Pilot, Race } from './sim.js';
 import { Engine, QUALITY } from './engine.js';
-import { PALETTES, setPalette, setMood, makeSky, makeEnvScene, U } from './sky.js';
+import { PALETTES, setPalette, setMood, makeSky, makeEnvScene, skyLight, U } from './sky.js';
 import { buildRoad, toWorld, frameMatrix } from './road.js';
 import { buildWorld } from './world.js';
+import { heights } from './land.js';
 import { buildCraft, twin, JET } from './crafts.js';
 import { Particles, Trail, Storm, Rings, makeWeather } from './fx.js';
 import { audio, intro } from './intro.js';
@@ -33,20 +34,37 @@ audio.setVol({ music: opt.music, sfx: opt.sfx });
 glim.layers.set(1); beam.layers.set(1);
 const lenses = [false, true].map((pipe) => [0, 1].map(() => { const c = new THREE.PerspectiveCamera(66, 1, 0.35, 9000); if (pipe) c.layers.enable(1); return c; })), cams = [...lenses[0]]; for (const [a, b] of lenses) b.userData.first = a;
 
+/** ?times shows on the title how long each part of the start took, and later how long every picked track took: one line to copy into a report */
+const laps = Q.has('times') ? [] : null, lap = (name) => laps?.push(`${name} ${Math.round(performance.now())}`);
+if (laps) { let was = performance.now(), gap = 0; const beat = () => { const t = performance.now(); gap = Math.max(gap, t - was); was = t; requestAnimationFrame(beat); }; beat(); laps.gap = () => { const g = Math.round(gap); gap = 0; return `longest frame ${g}`; }; }
+function showLaps() {
+  if (!laps) return; const gpu = eng.r.backend.device?.adapterInfo, kb = Math.round(performance.getEntriesByType('resource').reduce((n, r) => n + (r.transferSize || 0), 0) / 1024), el = $('times') || body.appendChild(Object.assign(document.createElement('pre'), { id: 'times' }));
+  el.textContent = `${eng.backend} ${[gpu?.vendor, gpu?.architecture].filter(Boolean).join(' ')} | ${eng.W}x${eng.H} ${opt.quality} | ${kb} KB fetched | ms: ${laps.join(', ')}`;
+}
+
 /* ---------- sahne ---------- */
 // Tracks and cars are built once and kept. Tracks are built in small steps while the menus run (jobs.js), and shown when every shader is ready.
 const jobs = new Jobs(), stages = new Map(), failed = new Set(), air = new Map(), fleet = new Map(), warm = new WeakMap();
 const meshes = (l) => { const o = []; for (const q of l) if (q) { q.updateMatrixWorld(true); q.traverse((m) => { if (m.isMesh) o.push(m); }); } return o; };
 function weather(kind) { if (!air.has(kind)) { const w = makeWeather(kind, eng.q.weather); inkify(w, 0.85); air.set(kind, w); } return air.get(kind); }
-/** Compiles whatever player `eye` can see on this track and has not been compiled yet */
-function* ready(st, eye) {
+/** What player `eye` can see on this track and has not been compiled yet */
+function news(st, eye) {
   const cam = st.cams[eye]; if (!warm.has(cam)) warm.set(cam, new WeakSet()); const done = warm.get(cam);
-  const l = meshes([st.root, st.weather, st.rain, sky, parts.mesh, storm.group, rings.group, ...[...fleet.values()].flat().flatMap((c) => [c.g, c.g.userData.shadow, ...c.trails.map((t) => t.mesh)])]).filter((m) => !done.has(m)); if (!l.length) return;
-  yield* eng.warm(scene, cam, l); for (const m of l) done.add(m);
+  return meshes([st.root, st.weather, st.rain, sky, parts.mesh, storm.group, rings.group, ...[...fleet.values()].flat().flatMap((c) => [c.g, c.g.userData.shadow, ...c.trails.map((t) => t.mesh)])]).filter((m) => !done.has(m));
+}
+/** Compiles all of that, in one or more goes: things() is called for each and adds to the scene */
+function* ready(st, eye, ...things) {
+  const cam = st.cams[eye], gpu = [], all = []; if (!things.length) things.push(function* () {});
+  for (const make of things) { yield* make(); const seen = new Set(all), l = news(st, eye).filter((m) => !seen.has(m)); if (l.length) yield* eng.warm(scene, cam, l, gpu); all.push(...l); }
+  if (all.length) yield* eng.prove(scene, cam, all, gpu); for (const m of all) warm.get(cam).add(m);
 }
 function* raise(st) {
+  heights(st.id); Object.assign(st, { weather: weather(st.pal.weather), rain: st.id === 'fener' ? weather('rain') : null });
+  yield* ready(st, 0, function* () {}, () => scenery(st)); st.ready = true; // cars and effects first: meanwhile the worker measures the ground
+}
+function* scenery(st) {
   const world = yield* buildWorld(st.track, st.pal, st.id, eng.q), road = yield* buildRoad(st.track, st.pal), root = new THREE.Group(); root.add(road, world.group); inkify(root, 0.85); yield;
-  Object.assign(st, { root, world, leaks: road.userData.leaks || [], weather: weather(st.pal.weather), rain: st.id === 'fener' ? weather('rain') : null }); yield* ready(st, 0); st.ready = true;
+  Object.assign(st, { root, world, leaks: road.userData.leaks || [] });
 }
 /** The track with this id; work on it starts now if nobody asked before */
 function want(id) {
@@ -58,7 +76,7 @@ const second = (st) => (st.two ??= jobs.add(ready(st, 1)));
 /** Waits for a job; the loading screen only shows if there is really something to wait for */
 async function hold(job) { jobs.first(job); jobs.step(job); if (!job.over) { if (state !== 'load') go('load'); await jobs.finish(job); } return job.done; }
 /** Light from the sky. Always the same texture: a new one would make three.js compile every material again */
-function skylight() { envMap = pmrem.fromScene(envScene, 0, 0.1, 100, { renderTarget: envMap }); scene.environment = envMap.texture; }
+function skylight() { envMap = pmrem.fromScene(envScene, 0, 0.1, 100, { renderTarget: envMap }); if (!scene.environment) scene.environmentNode = skyLight(envMap.texture); scene.environment = envMap.texture; }
 function enter(st) {
   if (stage === st) return; if (stage) scene.remove(...[stage.root, stage.weather, stage.rain].filter(Boolean));
   stage = st; ({ track, pal } = st); setPalette(pal); scene.add(st.root, st.weather); if (st.rain) { st.rain.visible = false; scene.add(st.rain); } cams.splice(0, 2, ...st.cams);
@@ -330,11 +348,11 @@ function setup() {
 /** Garage on this track. If it is still being built, the old one stays until it is done */
 function visit(id) {
   const st = want(id), here = () => state === 'setup' && pick.track === id, show = () => { if (here()) { if (stage !== st) eng.fx.fadeA.value = 1; enter(st); garageCrafts(); } }; $('tracks').classList.toggle('busy', !st.ready);
-  if (st.ready) return show(); jobs.first(st.job); garageCrafts(); st.job.done.then(() => { if (here()) $('tracks').classList.remove('busy'); show(); }, () => {});
+  if (st.ready) return show(); const t0 = performance.now(); laps?.gap(); jobs.first(st.job); garageCrafts(); st.job.done.then(() => { if (laps) { laps.push(`${id} +${Math.round(performance.now() - t0)} (${laps.gap()})`); showLaps(); } if (here()) $('tracks').classList.remove('busy'); show(); }, () => { if (here()) $('tracks').classList.remove('busy'); });
 }
 function garageCrafts() {
   const two = pick.mode === 'two'; if (slots[1]?.id !== pick.craft[1] || !two) setCraft(1, null); setCraft(0, pick.craft[0]); if (two) setCraft(1, pick.craft[1]); if (slots[2]) slots[2].g.visible = false;
-  slots.forEach((c, i) => { if (!c || i > 1) return; c.on = i === 0 || two; c.g.visible = c.on; c.g.userData.shadow.visible = c.on; c.park = new Racer(track, CRAFTS[0], { dist: -16, x: two ? (i ? 2.9 : -2.9) * (U.sunDir.value.dot(v3.set(...track.frame(-16).r)) < 0 ? -1 : 1) * -1 : 0 }); c.trails.forEach((t) => { t.reset(); t.mesh.visible = false; }); });
+  repaint = true; slots.forEach((c, i) => { if (!c || i > 1) return; c.on = i === 0 || two; c.g.visible = c.on; c.g.userData.shadow.visible = c.on; c.park = new Racer(track, CRAFTS[0], { dist: -16, x: two ? (i ? 2.9 : -2.9) * (U.sunDir.value.dot(v3.set(...track.frame(-16).r)) < 0 ? -1 : 1) * -1 : 0 }); c.trails.forEach((t) => { t.reset(); t.mesh.visible = false; }); });
 }
 let starting = false;
 async function startRace() {
@@ -430,18 +448,26 @@ function wire() {
 }
 
 /* ---------- döngü ---------- */
-let last = 0, slow = 0, asleep = false, worked = false, touched = 0; // touched: when the player last did something
+let repaint = false, last = 0, slow = 0, asleep = false, worked = false, touched = 0; // touched: when the player last did something
 for (const e of ['pointerdown', 'pointermove', 'keydown']) addEventListener(e, () => { touched = performance.now(); }, { capture: true, passive: true });
 /** Between races: build the picked track first, then the others in order, gently enough that the menus stay smooth, and not while somebody is choosing */
 function chores() {
   if (state !== 'title' && state !== 'setup' && state !== 'result') return false; const i = TRACKS.findIndex((t) => t.id === pick.track), st = stages.get(pick.track);
   if (!jobs.list.length) { const next = TRACKS.map((_, k) => TRACKS[(i + k) % TRACKS.length].id).find((id) => !stages.has(id) && !failed.has(id)); if (st?.ready && humans() === 2 && !st.two) second(st); else if (next) want(next); }
-  if (state === 'setup' && !st?.ready) return jobs.tick(0.6); return performance.now() - touched > 1200 && jobs.tick(0.12);
+  return performance.now() - touched > 1200 && jobs.tick(0.08);
+}
+/** A track is picked that is not built yet: hold the picture still and put everything into that track. Turning the camera meanwhile would only show how unevenly that work comes in */
+function building() {
+  const st = state === 'setup' && !failed.has(pick.track) && want(pick.track), on = !!st && !st.ready; body.classList.toggle('building', on); if (!on || repaint) { repaint = false; return false; }
+  jobs.first(st.job); jobs.tick(1, 34); return true;
 }
 function frame(now) {
   if (asleep) { if (!window.frameElement?.getClientRects().length) return; asleep = false; last = now; audio.c?.resume(); }
   if (state === 'load' || upright.matches) { last = now; return; }
-  const raw = (now - last) / 1000; last = now; const dt = clamp(raw, 0, 0.06); if (!Q.has('sabit') && !worked) adapt(raw); step(dt); draw(paused ? 0 : dt); worked = chores(); // a frame that also built something says nothing about the graphics card
+  if (building()) { last = now; pads(); return; }
+  const raw = (now - last) / 1000; last = now; const dt = clamp(raw, 0, 0.06); if (!Q.has('sabit') && !worked) adapt(raw); step(dt); draw(paused ? 0 : dt); worked = chores(); pads(); // a frame that also built something says nothing about the graphics card
+}
+function pads() {
   for (const b of input.end()) { if (state === 'race' && !paused) { if (b === 9) setPause(true); } else if (b === 0) document.activeElement?.click?.(); else if (b === 1) escape_(); else if (b === 9 && paused) setPause(false); else if (b >= 12 && b <= 15) focusMove(...[[0, -1], [0, 1], [-1, 0], [1, 0]][b - 12]); }
 }
 function adapt(raw) { if (document.hidden || raw > 0.3) return; if (raw > 0.0235) slow += raw; else slow = Math.max(0, slow - raw); if (slow > 1.6 && eng.scale > 0.5) { eng.scale *= 0.85; slow = 0; eng.resize(); } }
@@ -481,13 +507,14 @@ let camS = 0, views = [];
 const broken = (e) => { console.error(e); go('load'); $('loadMsg').textContent = T('failed', e.message); };
 
 async function boot() {
+  lap('scripts'); if (TRACKS.some((t) => t.id === pick.track)) heights(pick.track); // the worker can start on the ground right away
   wire(); if (!('gpu' in navigator) && !document.createElement('canvas').getContext('webgl2')) { $('loadMsg').textContent = T('unsupported'); return; }
-  await eng.init(opt.quality, { webgl: Q.has('webgl') }); relabel();
+  await eng.init(opt.quality, { webgl: Q.has('webgl') }); lap('graphics'); relabel();
   sky = makeSky(); envScene = makeEnvScene(); pmrem = new THREE.PMREMGenerator(eng.r); scene.fog = new THREE.FogExp2('#fff', 0.0005);
   sun = new THREE.DirectionalLight('#fff', 2); if (eng.q.shadow) { sun.castShadow = true; sun.shadow.mapSize.setScalar(eng.q.shadow); const c = sun.shadow.camera; c.left = c.bottom = -34; c.right = c.top = 34; c.near = 1; c.far = 190; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; }
   parts = new Particles(eng.q.bloom ? 1400 : 700); storm = new Storm(); rings = new Rings(); sky.userData.ink = 0; for (const o of [sky, parts.mesh, storm.group, rings.group]) inkify(o); eng.fx.ink.value = opt.ink ? 1 : 0; scene.add(rings.group, fill, sky, sun, sun.target, beam, beam.target, glim, parts.mesh, storm.group);
   if (!TRACKS.some((t) => t.id === pick.track)) pick.track = 'fener'; eng.resize(); setPalette(PALETTES[pick.track]); setMood(pick.track, 0); skylight();
-  for (const c of CRAFTS) build(c.id, false); const st = want(pick.track); await jobs.finish(st.job); enter(st); demo(); draw(0); await eng.idle(); if (!Q.has('test')) await intro(); title();
+  for (const c of CRAFTS) build(c.id, false); const st = want(pick.track); eng.prime(); lap('cars'); await jobs.finish(st.job); lap('track'); enter(st); demo(); draw(0); await Promise.all([eng.idle().then(() => lap('picture')), Q.has('test') || intro()]); title(); lap('title'); if (laps) { laps.push(laps.gap()); showLaps(); }
   if (Q.has('test')) { window.__g = { eng, scene, cams, go, pick, startRace, setup, title, step, draw, input, get race() { return race; }, get state() { return state; }, set pilots(p) { pilots = p; }, get pilots() { return pilots; }, Pilot, LEVELS, get track() { return track; }, jobs, stages, async loadTrack(id) { const st = want(id); await jobs.finish(st.job); enter(st); }, U, audio, rigs, plans, wham, impact, slowmo, cut, opt, get ts() { return ts; }, talk, get tens() { return tens; }, get stage() { return stage; }, set tens(v) { tens = v; mood = setMood(track.def.id, v); } }; }
   else { last = performance.now(); eng.r.setAnimationLoop(frame); }
 }

@@ -28,6 +28,12 @@ jobs:
         run: |
           mkdir _site
           cp -r index.html icon.svg css js fonts img snd vendor _site/
+          # Browsers keep files for ten minutes. Every version gets its own css and js addresses, so a page never runs with styles or scripts of another one.
+          v=${GITHUB_SHA::12}
+          cp -r css "_site/css-$v"
+          cp -r js "_site/js-$v"
+          sed -i "s#\"css/#\"css-$v/#g; s#\"js/#\"js-$v/#g" _site/index.html
+          test "$(grep -oE "\"(css|js)-$v/[a-z]+\.(css|js)\"" _site/index.html | wc -l)" -eq 3
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

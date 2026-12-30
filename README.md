@@ -47,6 +47,7 @@ On phones and tablets there is a steering wheel (60 degrees each way) and three 
 There is no build step. In the repository, open **Settings → Pages** and set **Source** to **GitHub Actions**.
 Every push to `main` then publishes the site through `.github/workflows/pages.yml`; you can also start it by hand from the Actions tab.
 All paths are relative and every library and font is in the repository, so it works under any address.
+The workflow also publishes `css` and `js` under a new address for every version, so browsers cannot mix old and new files.
 
 ## Run locally
 

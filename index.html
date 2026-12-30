@@ -38,7 +38,21 @@
 <button id="pauseBtn" data-al="pause"><i></i><i></i></button>
 
 <main>
-  <section id="load"><p id="loadMsg" data-i="loading">Warming up the engines…</p></section>
+  <section id="load" class="booting">
+  <div class="boot slam" id="boot" aria-hidden="true">
+    <svg width="0" height="0"><linearGradient id="bz" gradientUnits="userSpaceOnUse" x1="0" y1="-655" x2="-30" y2="0"><stop offset=".56" stop-color="#fbf8ef"/><stop offset=".56" stop-color="#ffc917"/></linearGradient></svg>
+    <svg class="rays" viewBox="-500 -500 1000 1000" preserveAspectRatio="xMidYMid slice"><path fill="#140d22" opacity=".55" d="M137 0L900 0L897 70ZM176 33L884 167L873 218ZM166 57L852 291L834 339ZM115 55L814 385L777 454ZM175 117L749 500L703 562ZM140 127L666 605L622 650ZM96 132L529 728L456 776ZM82 198L345 831L298 849ZM34 129L231 870L175 883ZM16 139L105 894L0 900ZM-17 160L-93 895L-184 881ZM-38 121L-271 858L-320 841ZM-70 152L-378 817L-462 772ZM-99 138L-522 733L-592 678ZM-141 138L-643 630L-711 552ZM-148 98L-750 498L-794 423ZM-142 53L-842 317L-872 223ZM-165 19L-894 101L-899 46ZM-173 -12L-898 -60L-892 -118ZM-201 -38L-884 -168L-862 -259ZM-143 -59L-831 -346L-783 -444ZM-149 -108L-728 -529L-672 -599ZM-153 -164L-614 -658L-532 -726ZM-65 -109L-462 -772L-379 -816ZM-72 -218L-284 -854L-194 -879ZM-15 -162L-84 -896L-17 -900ZM16 -170L83 -896L131 -890ZM27 -124L190 -880L244 -866ZM57 -136L346 -831L397 -808ZM67 -110L465 -771L555 -709ZM149 -158L617 -655L677 -593ZM125 -85L745 -505L800 -412ZM201 -82L833 -340L858 -272ZM137 -24L887 -153L895 -96Z"/></svg>
+    <div class="word"><div>
+      <svg class="streak" viewBox="-150 -790 2990 960"><path fill="#ffc917" stroke="#140d22" stroke-width="22" d="M-900 -510L-900 -645H2352L2330 -510Z"/><path fill="#d7263d" stroke="#140d22" stroke-width="22" d="M-900 -432L-900 -492H2260L2250 -432Z"/><path fill="#19c9bd" stroke="#140d22" stroke-width="22" d="M-900 -25L-900 -120H2265L2250 -25Z"/></svg>
+      <svg class="l" viewBox="-150 -790 2990 960" style="--x:11%;--i:0"><defs><path id="b0" d="M19 0Q3 0 6 -14L106 -641Q109 -655 120 -655H419Q433 -655 430 -641L414 -538Q412 -524 400 -524H231L208 -384H352Q366 -384 363 -370L347 -270Q345 -256 333 -256H188L149 -14Q147 0 135 0Z"/></defs><use href="#b0" x="62" y="70" fill="#140d22" stroke="#140d22" stroke-width="66" stroke-linejoin="round"/><use href="#b0" x="31" y="35" fill="#d7263d" stroke="#d7263d" stroke-width="60" stroke-linejoin="round"/><use href="#b0" fill="#140d22" stroke="#140d22" stroke-width="66" stroke-linejoin="round"/><use href="#b0" fill="url(#bz)"/></svg>
+      <svg class="l" viewBox="-150 -790 2990 960" style="--x:22%;--i:1"><defs><path id="b1" d="M395 -211Q382 -211 384 -225L397 -308Q399 -322 413 -322H661Q674 -322 672 -308L659 -225Q657 -211 643 -211Z"/></defs><use href="#b1" x="62" y="70" fill="#140d22" stroke="#140d22" stroke-width="66" stroke-linejoin="round"/><use href="#b1" x="31" y="35" fill="#d7263d" stroke="#d7263d" stroke-width="60" stroke-linejoin="round"/><use href="#b1" fill="#140d22" stroke="#140d22" stroke-width="66" stroke-linejoin="round"/><use href="#b1" fill="#ffc917"/></svg>
+      <svg class="l" viewBox="-150 -790 2990 960" style="--x:37%;--i:2"><defs><path id="b2" d="M687 0Q671 0 674 -14L782 -641Q785 -655 796 -655H935Q948 -655 949 -641L982 -339L1115 -641Q1121 -655 1129 -655H1270Q1284 -655 1283 -641L1191 -14Q1189 0 1178 0H1061Q1046 0 1048 -14L1081 -231Q1085 -256 1092 -288Q1098 -320 1106 -354Q1113 -388 1119 -416H1117Q1103 -384 1088 -352Q1072 -319 1056 -287L956 -84Q951 -75 944 -75H941Q933 -75 932 -84L896 -287Q890 -318 885 -351Q880 -384 876 -416H874Q872 -375 866 -328Q861 -282 853 -231L817 -14Q815 0 803 0Z"/></defs><use href="#b2" x="62" y="70" fill="#140d22" stroke="#140d22" stroke-width="66" stroke-linejoin="round"/><use href="#b2" x="31" y="35" fill="#d7263d" stroke="#d7263d" stroke-width="60" stroke-linejoin="round"/><use href="#b2" fill="#140d22" stroke="#140d22" stroke-width="66" stroke-linejoin="round"/><use href="#b2" fill="url(#bz)"/></svg>
+      <svg class="l" viewBox="-150 -790 2990 960" style="--x:53%;--i:3"><defs><path id="b3" d="M1272 0Q1256 0 1259 -14L1359 -641Q1362 -655 1373 -655H1672Q1687 -655 1684 -641L1668 -538Q1666 -524 1654 -524H1484L1464 -393H1615Q1630 -393 1627 -379L1612 -282Q1610 -268 1598 -268H1444L1423 -131H1589Q1604 -131 1602 -117L1585 -14Q1583 0 1571 0Z"/></defs><use href="#b3" x="62" y="70" fill="#140d22" stroke="#140d22" stroke-width="66" stroke-linejoin="round"/><use href="#b3" x="31" y="35" fill="#d7263d" stroke="#d7263d" stroke-width="60" stroke-linejoin="round"/><use href="#b3" fill="#140d22" stroke="#140d22" stroke-width="66" stroke-linejoin="round"/><use href="#b3" fill="url(#bz)"/></svg>
+      <svg class="l" viewBox="-150 -790 2990 960" style="--x:68%;--i:4"><defs><path id="b4" d="M1820 6Q1743 6 1708 -58Q1672 -123 1690 -237L1722 -440Q1740 -554 1795 -608Q1850 -661 1950 -661Q2016 -661 2060 -634Q2105 -606 2123 -557Q2141 -508 2125 -444Q2122 -430 2111 -430L1994 -431Q1979 -431 1982 -445Q1992 -484 1980 -506Q1968 -529 1938 -529Q1907 -529 1890 -507Q1873 -485 1864 -432L1832 -233Q1823 -176 1834 -151Q1846 -126 1879 -126Q1910 -126 1930 -148Q1950 -171 1958 -213L1964 -248H1904Q1890 -248 1892 -262L1904 -335Q1906 -349 1918 -349H2096Q2111 -349 2108 -335L2081 -164Q2073 -107 2069 -72Q2065 -37 2066 -14Q2066 0 2052 0H1964Q1950 0 1950 -14Q1949 -25 1950 -42Q1951 -58 1955 -75H1953Q1930 -34 1898 -14Q1867 6 1820 6Z"/></defs><use href="#b4" x="62" y="70" fill="#140d22" stroke="#140d22" stroke-width="66" stroke-linejoin="round"/><use href="#b4" x="31" y="35" fill="#d7263d" stroke="#d7263d" stroke-width="60" stroke-linejoin="round"/><use href="#b4" fill="#140d22" stroke="#140d22" stroke-width="66" stroke-linejoin="round"/><use href="#b4" fill="url(#bz)"/></svg>
+      <svg class="l" viewBox="-150 -790 2990 960" style="--x:84%;--i:5"><defs><path id="b5" d="M2116 0Q2101 0 2105 -14L2337 -641Q2342 -655 2353 -655H2508Q2521 -655 2522 -641L2554 -14Q2556 0 2540 0H2414Q2400 0 2400 -14L2409 -381Q2411 -415 2412 -449Q2413 -483 2415 -518H2413Q2403 -483 2394 -449Q2384 -415 2373 -381L2262 -14Q2258 0 2248 0ZM2272 -125 2309 -242H2419L2421 -125Z"/></defs><use href="#b5" x="62" y="70" fill="#140d22" stroke="#140d22" stroke-width="66" stroke-linejoin="round"/><use href="#b5" x="31" y="35" fill="#d7263d" stroke="#d7263d" stroke-width="60" stroke-linejoin="round"/><use href="#b5" fill="#140d22" stroke="#140d22" stroke-width="66" stroke-linejoin="round"/><use href="#b5" fill="url(#bz)"/></svg>
+    </div></div>
+  </div>
+  <p id="loadMsg" data-i="loading">Warming up the engines…</p></section>
 
   <section id="title" hidden>
     <div class="cast" id="cast" aria-hidden="true"></div>
@@ -90,6 +104,7 @@
     <label class="check"><input type="checkbox" id="inkLook"> <span data-i="inkLook">Comic ink look</span></label>
     <label class="check"><input type="checkbox" id="chat"> <span data-i="chat">Pilot cut-ins and chatter</span></label>
     <p class="dim" id="backend"></p>
+    <p class="dim"><a href="https://github.com/MrHakan/f-mega" target="_blank" rel="noopener" data-i="source">Source code (AGPL-3.0)</a></p>
     <button class="go" data-close data-i="ok">Done</button>
   </div></section>
 </main>
@@ -98,6 +113,7 @@
   <p data-i="turn">Turn sideways to race</p><button class="go" id="turnGo" data-i="turnGo" hidden>Turn it for me</button>
 </div>
 <noscript>This game needs JavaScript.</noscript>
+<script type="module" src="js/intro.js"></script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

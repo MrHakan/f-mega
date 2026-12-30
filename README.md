@@ -1,7 +1,7 @@
 # F-MEGA: Storm Duel
 
 One-on-one race car duels on roads through canyons, storms, ice and a dead city. Drawn like an inked comic, in real time. Runs in the browser with WebGPU and falls back to WebGL2.
-English and Japanese. An original game: every car, track, sound and tune here is made in code for it. The pilot pictures were drawn with an AI image model (gpt-image-2).
+English and Japanese. An original game: every car, track, sound and tune here is made in code for it, except the announcer's two lines, which are short recordings. The pilot pictures were drawn with an AI image model (gpt-image-2).
 
 - **Modes:** duel against the computer, two players on one keyboard (split screen), time trial with a ghost
 - **Tracks:** Red Drop (a dark pipe you can drive all the way round, a shortcut off the edge), Copper Canyon (wide bends between striped cliffs, ore trains overhead), Gale Ridge (lightning, crosswind, storm fans), Aurora Pass (ice, corkscrew, avalanche gallery), Deep Vein (glass tunnel through a crystal mine). Each has its own road surface, barriers and lamps
@@ -72,6 +72,8 @@ URL options: `?lang=en|ja`, `?webgl` (force WebGL2), `?gfx=high|balanced|light` 
 | `js/engine.js`, `js/ink.js` | renderer, split screen, and the comic look: contour lines, hatching, flat tones, impact frames |
 | `js/pilots.js`, `img/pilots/` | the four pilots: cards, voices, and one picture per mood (calm, push, win, lose) |
 | `js/audio.js` | synthesised engine, effects and the 7/8 music |
+| `js/intro.js` | the F-MEGA title on the loading screen |
+| `snd/` | the announcer: "F-Mega" on the title, "select your car" when the car select screen opens |
 
 ## Keeping it smooth
 
@@ -80,4 +82,14 @@ URL options: `?lang=en|ja`, `?webgl` (force WebGL2), `?gfx=high|balanced|light` 
 - Functions that build a track are generators: `yield` between steps of a few milliseconds.
 - For many copies of a shape use `copies()` or `many()` from `js/kit.js`, not `THREE.InstancedMesh`: three.js writes a new shader for every one of those.
 
-Libraries: [three.js](https://threejs.org) (MIT). Fonts: Sofia Sans and M PLUS 1p (SIL Open Font License). Licences are next to the files.
+## Licence
+
+The game's code is © MrHakan and licensed under the GNU Affero General Public License, version 3 only (`AGPL-3.0-only`), see [LICENSE](LICENSE). If you put a changed version online, offer its source to the people who play it, under the same licence.
+
+These parts keep their own terms:
+
+- **Library:** [three.js](https://threejs.org) in `vendor/`, MIT. The licence is next to the files.
+- **Fonts:** Sofia Sans and M PLUS 1p in `fonts/`, SIL Open Font License. The licences are next to the files.
+- **Announcer clips:** the two recordings in `snd/` were cut from a video and belong to its makers. The licence above does not cover them, and no permission to reuse them is given here.
+
+The pilot pictures in `img/pilots/` were made with an AI image model (gpt-image-2).

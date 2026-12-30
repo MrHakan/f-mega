@@ -1,4 +1,4 @@
-// Sesler WebAudio ile sentezlenir; tek örnek dosya araba seçimindeki anonstur (snd/). Müzik 7/8 (2+2+3), kemençe tarzı paralel dörtlülerle özgün beste.
+// Sesler WebAudio ile sentezlenir; örnek dosyalar yalnız iki anonstur (snd/). Müzik 7/8 (2+2+3), kemençe tarzı paralel dörtlülerle özgün beste.
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const DORIAN = [0, 2, 3, 5, 7, 9, 10], MIXO = [0, 2, 4, 5, 7, 9, 10], PHRYG = [0, 1, 4, 5, 7, 8, 10];
 const parse = (s) => s.split('|').map((b) => b.trim().split(/\s+/).map((x) => (x === '.' ? null : x === '-' ? 'r' : +x)));
@@ -20,7 +20,7 @@ const SONGS = {
 };
 
 export class Audio {
-  constructor() { this.vol = { music: 0.6, sfx: 0.8 }; this.eng = []; this.last = {}; this.clip = fetch('snd/select-your-car.mp3').then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null); }
+  constructor() { this.vol = { music: 0.6, sfx: 0.8 }; this.eng = []; this.last = {}; this.clips = {}; for (const n of ['f-mega', 'select-your-car']) this.clips[n] = fetch(`snd/${n}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null); }
   start() {
     if (this.c) { if (this.c.state === 'suspended') this.c.resume(); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return; const c = this.c = new C();
@@ -29,7 +29,7 @@ export class Audio {
     const n = c.sampleRate * 2, b = this.noise = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     // kısa yankı
     const dl = c.createDelay(0.5), fb = c.createGain(), wet = c.createGain(); dl.delayTime.value = 0.21; fb.gain.value = 0.3; wet.gain.value = 0.22; dl.connect(fb).connect(dl); dl.connect(wet).connect(this.music); this.echo = dl;
-    this.clip = this.clip.then((b) => b && c.decodeAudioData(b)).catch(() => null);
+    for (const n in this.clips) this.clips[n] = this.clips[n].then((b) => b && c.decodeAudioData(b)).catch(() => null);
     if (this.want) this.play(this.want);
   }
   setVol(v) { Object.assign(this.vol, v); if (!this.c) return; this.music.gain.value = this.vol.music ** 2 * 0.55; this.sfx.gain.value = this.vol.sfx ** 2 * 0.9; this.vox.gain.value = this.vol.sfx ** 2 * 2.3; }
@@ -111,12 +111,14 @@ export class Audio {
   }
   /** Konuşma bitene kadar müziği kısar */
   hush(sec) { const t = this.c.currentTime, g = this.bed.gain; this.quiet = Math.max(this.quiet || 0, t + sec); g.cancelScheduledValues(t); g.setTargetAtTime(0.28, t, 0.03); g.setTargetAtTime(1, this.quiet, 0.25); }
-  /** Araba seçimi açılınca bir kez "F-Mega, select your car"; ekrandan çıkınca susar. Ses 2 saniyede hazır olmazsa atlanır */
-  async announce(on) {
-    const id = this.call = {}, c = this.c, old = this.caller, t0 = performance.now(); if (!c) return;
+  /** Tarayıcı sese izin verene (ilk dokunuş ya da tuş) kadar bekler */
+  awake() { const c = this.c; return new Promise((r) => { const f = () => { if (c.state === 'running') { c.removeEventListener('statechange', f); r(); } }; c.addEventListener('statechange', f); c.resume()?.catch(() => {}); f(); }); }
+  /** Anons: snd/ içindeki kaydı çalar, öncekini susturur; adsız çağrı yalnız susturur. Süreyi döndürür, wait ms içinde başlayamazsa 0 */
+  async say(name, wait = 2000) {
+    const id = this.call = {}, c = this.c, old = this.caller, t0 = performance.now(); if (!c) return 0;
     if (old) { this.caller = null; const t = c.currentTime, g = this.bed.gain; old.g.gain.setTargetAtTime(0, t, 0.03); old.s.stop(t + 0.2); this.quiet = 0; g.cancelScheduledValues(t); g.setTargetAtTime(1, t, 0.1); }
-    if (!on) return; const b = await this.clip; if (c.state !== 'running') await c.resume(); if (!b || this.call !== id || performance.now() - t0 > 2000) return;
-    const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.connect(g).connect(this.sfx); s.onended = () => { if (this.caller?.s === s) this.caller = null; }; s.start(); this.caller = { s, g }; this.hush(b.duration);
+    const b = name && await this.clips[name]; if (!b) return 0; if (c.state !== 'running') await this.awake(); if (this.call !== id || performance.now() - t0 > wait) return 0;
+    const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.connect(g).connect(this.sfx); s.onended = () => { if (this.caller?.s === s) this.caller = null; }; s.start(); this.caller = { s, g }; this.hush(b.duration); return b.duration;
   }
   /** Pilot sesi: ünlü biçimlendiricilerinden geçen kısa heceler (kelime değil, mırıltı) */
   babble(voice, text, pan = 0) {

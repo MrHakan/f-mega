@@ -1,6 +1,6 @@
 // All on-screen text. English is the default; Japanese is picked from the browser language or the menu.
 const en = {
-  sub: 'Storm Duel', loading: 'Warming up the engines…', play: 'Get ready', how: 'How to play', settings: 'Settings', mode: 'Race', track: 'Track', rival: 'Rival', back: 'Back', race: 'Start race',
+  sub: 'Storm Duel', loading: 'Warming up the engines…', press: 'Press any key', tap: 'Tap to start', source: 'Source code (AGPL-3.0)', play: 'Get ready', how: 'How to play', settings: 'Settings', mode: 'Race', track: 'Track', rival: 'Rival', back: 'Back', race: 'Start race',
   duel: 'Duel', two: '2 players', time: 'Time trial', pause: 'Paused', resume: 'Resume', retry: 'Restart', controls: 'Controls', quit: 'Quit race', next: 'Next track', again: 'Race again', menu: 'Setup', ok: 'Done', turn: 'Turn sideways to race', turnGo: 'Turn it for me',
   music: 'Music', sfx: 'Effects', quality: 'Graphics', calm: 'Reduce shake and flashes', cine: 'Cinematic camera and slow motion', shoveR: 'Tap right!', shoveL: 'Tap left!', broke: 'Broke through!', shoved: 'Shoved aside!', even: 'Dead even!', language: 'Language', qhigh: 'High', qbalanced: 'Balanced', qlight: 'Light', reload: 'The graphics setting applies after you reload the page.', engine: 'Graphics engine: {0}',
   gauge: 'Hit the gas when the needle turns yellow', gaugeTouch: 'Tap the yellow button when the needle turns yellow', lapOf: 'Lap {0}/{1}', kmh: 'km/h', wind: 'Wind', hull: 'Body', drift: 'Drift', whirl: 'Whirl', dark: 'Lights out', dive: 'Shortcut!', parry: 'Blades crossed!',
@@ -25,7 +25,7 @@ const en = {
   unsupported: 'This browser has neither WebGPU nor WebGL2. Try a current Chrome, Edge, Firefox or Safari.', failed: 'The graphics engine could not start: {0}',
 };
 const ja = {
-  sub: '嵐の一騎打ち', loading: 'エンジン始動中…', play: 'レースへ', how: '遊び方', settings: '設定', mode: 'レース', track: 'コース', rival: 'ライバル', back: '戻る', race: 'レース開始',
+  sub: '嵐の一騎打ち', loading: 'エンジン始動中…', press: 'キーを押してスタート', tap: 'タップでスタート', source: 'ゲームのコード (AGPL-3.0)', play: 'レースへ', how: '遊び方', settings: '設定', mode: 'レース', track: 'コース', rival: 'ライバル', back: '戻る', race: 'レース開始',
   duel: '一騎打ち', two: '2人対戦', time: 'タイムアタック', pause: '一時停止', resume: '続ける', retry: 'やり直す', controls: '操作方法', quit: 'レースをやめる', next: '次のコース', again: 'もう一度', menu: '準備画面', ok: '閉じる', turn: '横向きにして\nレース！', turnGo: '横向きにする',
   music: '音楽', sfx: '効果音', quality: '画質', calm: '揺れと光を抑える', cine: 'シネマカメラとスロー演出', shoveR: '右を連打！', shoveL: '左を連打！', broke: '押し切った！', shoved: '弾かれた！', even: '互角！', language: '言語', qhigh: '高', qbalanced: '標準', qlight: '軽い', reload: '画質の変更はページを再読み込みすると反映されます。', engine: '描画エンジン: {0}',
   gauge: '針が黄色に入ったらアクセル', gaugeTouch: '針が黄色に入ったら黄色いボタンをタップ', lapOf: '{0}/{1}周', kmh: 'km/h', wind: '風', hull: '車体', drift: 'ドリフト', whirl: '回転刃', dark: '消灯', dive: '近道！', parry: '相打ち！',

@@ -287,3 +287,22 @@ body.touching #pads{display:grid}@media(pointer:coarse){#help .scroll{display:no
 /* kilitlenmede yalnızca direksiyon işe yarar; pilot kartı direksiyonun üstünde biter, bant yazıyı kesmez */
 #touch button{transition:opacity .16s}body.touching.locked #touch button{opacity:0;pointer-events:none}
 body.touching .pilot p{margin-bottom:12px}body.touching.locked .bar{display:none}
+
+/* ---------- Açılış: F-MEGA yazısı çarparak gelir ---------- */
+#load.booting{align-items:end;cursor:pointer;overflow:hidden;background:var(--dots),linear-gradient(160deg,#20408c,#152a63 60%)}
+#load.booting p{position:relative;text-align:center;padding:0 10px;-webkit-text-stroke:.16em var(--black);paint-order:stroke fill;font-size:clamp(24px,6.4vmin,44px);line-height:1.1}
+#load.wait p{color:var(--yellow);animation:blink .8s steps(2,jump-none) infinite alternate}#load.wait p::after{visibility:hidden}@keyframes blink{to{opacity:.45}}
+.boot{--d:.25s;position:absolute;inset:0;pointer-events:none}.boot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.boot .word{position:absolute;left:50%;top:46%;width:min(93vw,205vh);aspect-ratio:2990/960;transform:translate(-50%,-50%) rotate(-4deg)}
+.boot .word>div{position:absolute;inset:0}.boot .l{transform-origin:var(--x) 60%}
+.boot.slam .l{animation:slam .3s calc(var(--d) + max(0s,.46s + var(--i)*.05s)) cubic-bezier(.2,.7,.4,1) both}.boot.slam .l:nth-of-type(2),.boot.slam .l:nth-of-type(3){animation-delay:var(--d)}
+.boot.slam .word>div{animation:jolt .3s calc(var(--d) + .1s) linear,jolt .5s calc(var(--d) + .74s) linear}
+.boot.slam .streak{animation:streak .32s calc(var(--d) + .02s) cubic-bezier(.1,.8,.3,1) both}
+.boot.slam .rays{animation:rays .28s calc(var(--d) + .7s) cubic-bezier(.1,.8,.3,1) both,breathe 1.6s calc(var(--d) + 1.1s) ease-in-out infinite alternate}
+@keyframes slam{0%{opacity:0;transform:scale(3.2) rotate(7deg)}20%{opacity:1}45%{transform:scale(.9)}72%{transform:scale(1.05)}100%{opacity:1;transform:none}}
+@keyframes jolt{0%,100%{transform:none}15%{transform:translate(1.4%,-3%)}35%{transform:translate(-1.2%,2.4%)}55%{transform:translate(.8%,-1.4%)}78%{transform:translate(-.4%,.8%)}}
+@keyframes streak{from{transform:translateX(-140%)}to{transform:none}}
+@keyframes rays{from{opacity:0;transform:scale(1.7)}to{opacity:1;transform:none}}@keyframes breathe{from{transform:none}to{transform:scale(1.09)}}
+.boot.calm *,#load.wait .calm~p{animation:none!important}
+@media(max-aspect-ratio:1/1){.boot .word{top:42%}}
+#opts a{color:var(--yellow)}

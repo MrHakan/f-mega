@@ -9,7 +9,7 @@ import { buildRoad, toWorld, frameMatrix } from './road.js';
 import { buildWorld } from './world.js';
 import { buildCraft, twin, JET } from './crafts.js';
 import { Particles, Trail, Storm, Rings, makeWeather } from './fx.js';
-import { Audio } from './audio.js';
+import { audio, intro } from './intro.js';
 import { Input } from './input.js';
 import { PILOTS, portrait, bust, preload } from './pilots.js';
 import { inkify } from './ink.js';
@@ -24,7 +24,7 @@ if (QUALITY[Q.get('gfx')]) opt.quality = Q.get('gfx');
 const pick = { mode: 'duel', track: 'kizil', level: 'kaptan', craft: ['yengec', 'vatoz'], ...store.get('pick2', {}) };
 const KMH = 3.6 * 1.5, fmt = (t) => (t == null || !isFinite(t) ? '–' : `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`);
 
-const eng = new Engine($('gl')), audio = new Audio(), input = new Input(), scene = new THREE.Scene();
+const eng = new Engine($('gl')), input = new Input(), scene = new THREE.Scene();
 let state = 'load', track, pal, stage, sky, sun, envScene, pmrem, envMap = null, parts, storm, rings, race = null, pilots = [], ghost = null, tape = null, clock = 0, paused = false, shakeAll = 0;
 const glim = new THREE.PointLight('#ffb48a', 0, 16, 1.4), beam = new THREE.SpotLight('#fff0cf', 0, 190, 0.42, 0.7, 1), covered = (s) => track.zone('tunnel', s) || track.curl(s) > 0;
 const fill = new THREE.AmbientLight('#ffe8cc', 0.5), rigs = [{}, {}], slots = [null, null, null];
@@ -318,7 +318,7 @@ function drawMap() {
 
 /* ---------- akış ---------- */
 function show(id) { for (const s of ['load', 'title', 'setup', 'pause', 'result']) $(s).hidden = s !== id; }
-function go(s) { state = s; audio.announce(s === 'setup'); body.dataset.state = s; input.capture = s === 'race'; show(s === 'race' ? null : s); if (s !== 'race') body.classList.remove('count'); const f = { title: 'play', setup: 'race', result: 'next' }[s]; if (f && !coarse) $(f).focus({ preventScroll: true }); }
+function go(s) { state = s; audio.say(s === 'setup' && 'select-your-car'); body.dataset.state = s; input.capture = s === 'race'; show(s === 'race' ? null : s); if (s !== 'race') body.classList.remove('count'); const f = { title: 'play', setup: 'race', result: 'next' }[s]; if (f && !coarse) $(f).focus({ preventScroll: true }); }
 function demo() {
   ghost = null; const A = CRAFTS[Math.floor(Math.random() * 2)], B = CRAFTS[2 + Math.floor(Math.random() * 2)]; setCraft(1, null); setCraft(0, A.id); setCraft(1, B.id); if (slots[2]) slots[2].g.visible = false;
   race = new Race(track, [new Racer(track, A, { x: -4, dist: track.length * 0.02 }), new Racer(track, B, { x: 4, dist: track.length * 0.018 })], { laps: 99, countdown: 0 }); race.racers.forEach((r) => (r.v = 90)); pilots = [new Pilot(LEVELS[1], 1), new Pilot(LEVELS[1], 2)]; showCrafts(2); shot = { i: 0, t: 0 };
@@ -487,7 +487,7 @@ async function boot() {
   sun = new THREE.DirectionalLight('#fff', 2); if (eng.q.shadow) { sun.castShadow = true; sun.shadow.mapSize.setScalar(eng.q.shadow); const c = sun.shadow.camera; c.left = c.bottom = -34; c.right = c.top = 34; c.near = 1; c.far = 190; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; }
   parts = new Particles(eng.q.bloom ? 1400 : 700); storm = new Storm(); rings = new Rings(); sky.userData.ink = 0; for (const o of [sky, parts.mesh, storm.group, rings.group]) inkify(o); eng.fx.ink.value = opt.ink ? 1 : 0; scene.add(rings.group, fill, sky, sun, sun.target, beam, beam.target, glim, parts.mesh, storm.group);
   if (!TRACKS.some((t) => t.id === pick.track)) pick.track = 'fener'; eng.resize(); setPalette(PALETTES[pick.track]); setMood(pick.track, 0); skylight();
-  for (const c of CRAFTS) build(c.id, false); const st = want(pick.track); await jobs.finish(st.job); enter(st); demo(); draw(0); await eng.idle(); title();
+  for (const c of CRAFTS) build(c.id, false); const st = want(pick.track); await jobs.finish(st.job); enter(st); demo(); draw(0); await eng.idle(); if (!Q.has('test')) await intro(); title();
   if (Q.has('test')) { window.__g = { eng, scene, cams, go, pick, startRace, setup, title, step, draw, input, get race() { return race; }, get state() { return state; }, set pilots(p) { pilots = p; }, get pilots() { return pilots; }, Pilot, LEVELS, get track() { return track; }, jobs, stages, async loadTrack(id) { const st = want(id); await jobs.finish(st.job); enter(st); }, U, audio, rigs, plans, wham, impact, slowmo, cut, opt, get ts() { return ts; }, talk, get tens() { return tens; }, get stage() { return stage; }, set tens(v) { tens = v; mood = setMood(track.def.id, v); } }; }
   else { last = performance.now(); eng.r.setAnimationLoop(frame); }
 }
